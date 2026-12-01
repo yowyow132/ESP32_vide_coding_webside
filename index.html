@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0a0d14">
-  <title>ESP32 AI 指揮官 — GPT-6.2-Sol 自然語言控板</title>
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#F3F2EC">
+  <title>ESP32 控板台 — GPT-6.2-Sol</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -17,217 +17,171 @@
   <header class="topbar">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="7" y="7" width="10" height="10" rx="2"/>
-          <path d="M9.5 10.5h5v3h-5z"/>
-          <path d="M9 3v4M12 3v4M15 3v4M9 17v4M12 17v4M15 17v4M3 9h4M3 12h4M3 15h4M17 9h4M17 12h4M17 15h4"/>
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square">
+          <rect x="5" y="5" width="10" height="10"/>
+          <path d="M8 2v3M12 2v3M8 15v3M12 15v3M2 8h3M2 12h3M15 8h3M15 12h3"/>
         </svg>
       </div>
-      <div class="brand-text">
-        <div class="brand-title">ESP32 AI 指揮官</div>
-        <div class="brand-sub">EZ Start Kit+ 自然語言硬體控制與 Vibe Coding 工作台</div>
-      </div>
+      <div class="brand-title">ESP32 控板台</div>
     </div>
 
     <div class="topbar-status" aria-live="polite">
-      <span id="proxy-badge" class="pill pill-muted">偵測代理中...</span>
+      <span id="proxy-badge" class="pill pill-muted">偵測代理中</span>
+      <span class="status-sep" aria-hidden="true">/</span>
       <span id="serial-badge" class="pill pill-sim">模擬預覽模式</span>
+      <span class="status-sep" aria-hidden="true">/</span>
       <span id="model-badge" class="pill pill-accent">gpt-6.2-sol</span>
     </div>
 
     <div class="topbar-actions">
-      <button type="button" id="connect-usb-btn" class="btn btn-primary">連接 ESP32 (USB)</button>
+      <button type="button" id="connect-usb-btn" class="btn btn-primary">連接 USB</button>
       <button type="button" id="flash-fw-btn" class="btn btn-warn">一鍵燒錄 AI 韌體</button>
-      <button type="button" id="stop-all-btn" class="btn btn-danger">急停／全關</button>
+      <button type="button" id="stop-all-btn" class="btn btn-danger">急停</button>
       <button type="button" id="open-settings-btn" class="btn btn-ghost" command="show-modal" commandfor="settings-dialog">設定 API Key</button>
     </div>
   </header>
 
   <main id="main-workbench" class="workbench">
-    <!-- 左欄：EZ Start Kit+ 實體風格電路板鏡像、感測器與序列埠紀錄 -->
+    <!-- 左欄：工作桌紙張底面 + 實體消光黑電路板 -->
     <section class="panel hardware-panel" aria-label="ESP32 硬體狀態與模擬">
       <div class="panel-header">
-        <div class="panel-title-group">
-          <span class="panel-kicker">HARDWARE BENCH</span>
-          <h2>EZ Start Kit+ 硬體即時鏡像</h2>
-        </div>
-        <div class="panel-tools">
-          <label class="toggle-inline" for="sim-audio-toggle">
-            <input type="checkbox" id="sim-audio-toggle" checked>
-            <span>網頁同步發聲</span>
-          </label>
-        </div>
+        <h2>EZ Start Kit+</h2>
+        <label class="toggle-inline" for="sim-audio-toggle">
+          <input type="checkbox" id="sim-audio-toggle" checked>
+          <span>網頁同步發聲</span>
+        </label>
       </div>
 
-      <div class="board-surface" id="board-mirror">
-        <div class="pcb-silkscreen" aria-hidden="true">
-          <span class="pcb-pad"></span>
-          <span class="pcb-label">CIRCUS Pi · EZ START KIT+ V2.04 · ESP32</span>
-          <span class="pcb-pad"></span>
-        </div>
-
-        <!-- OLED 128x64 螢幕模擬 -->
-        <div class="oled-bezel" aria-label="OLED 螢幕顯示預覽">
-          <div class="oled-header">
-            <span>OLED 128×64 · SSD1306 I2C 100kHz</span>
-            <span id="oled-status-dot" class="dot dot-ok" aria-hidden="true"></span>
+      <div class="board-wrap">
+        <div class="board-surface" id="board-mirror">
+          <div class="pcb-silkscreen" aria-hidden="true">
+            <span class="pcb-pad"></span>
+            <span class="pcb-label">CIRCUS Pi · EZ START KIT+ V2.04</span>
+            <span class="pcb-pad"></span>
           </div>
-          <div class="oled-screen" id="oled-screen">
-            <div class="oled-line" id="oled-line-0">ESP32 AI</div>
-            <div class="oled-line" id="oled-line-1">GPT-6.2-SOL</div>
-            <div class="oled-line" id="oled-line-2">SIM READY</div>
-            <div class="oled-line" id="oled-line-3"></div>
-          </div>
-        </div>
 
-        <!-- 單色 LED 區 + WS2812 RGB 燈條區 -->
-        <div class="indicators-grid">
-          <div class="subcard">
-            <div class="subcard-title">板載單色 LED（PWM 亮度）</div>
-            <div class="led-row">
-              <div class="led-unit">
-                <div class="led-socket">
-                  <div class="led-bulb led-red" id="led-red" aria-label="紅燈"></div>
-                </div>
-                <span class="led-name">紅燈 IO16</span>
-                <span class="led-val" id="led-red-val">OFF</span>
-              </div>
-              <div class="led-unit">
-                <div class="led-socket">
-                  <div class="led-bulb led-yellow" id="led-yellow" aria-label="黃燈"></div>
-                </div>
-                <span class="led-name">黃燈 IO12</span>
-                <span class="led-val" id="led-yellow-val">OFF</span>
-              </div>
-              <div class="led-unit">
-                <div class="led-socket">
-                  <div class="led-bulb led-blue" id="led-blue" aria-label="藍燈"></div>
-                </div>
-                <span class="led-name">藍燈 IO13</span>
-                <span class="led-val" id="led-blue-val">OFF</span>
-              </div>
+          <!-- OLED 128x64 螢幕模擬 -->
+          <div class="oled-bezel" aria-label="OLED 螢幕顯示預覽">
+            <div class="oled-header">
+              <span>SSD1306 128×64 · I2C 100kHz</span>
+              <span id="oled-status-dot" class="dot dot-ok" aria-hidden="true"></span>
+            </div>
+            <div class="oled-screen" id="oled-screen">
+              <div class="oled-line" id="oled-line-0">ESP32 AI</div>
+              <div class="oled-line" id="oled-line-1">GPT-6.2-SOL</div>
+              <div class="oled-line" id="oled-line-2">SIM READY</div>
+              <div class="oled-line" id="oled-line-3"></div>
             </div>
           </div>
 
-          <div class="subcard">
-            <div class="subcard-title">WS2812 全彩 RGB（IO26）</div>
-            <div class="rgb-row">
-              <div class="rgb-housing">
-                <div class="rgb-pixel" id="rgb-0" title="RGB #1"></div>
-              </div>
-              <div class="rgb-housing">
-                <div class="rgb-pixel" id="rgb-1" title="RGB #2"></div>
-              </div>
-              <div class="rgb-housing">
-                <div class="rgb-pixel" id="rgb-2" title="RGB #3"></div>
+          <!-- 板上燈組：直接配置於 PCB 表面，不再層層包框 -->
+          <div class="pcb-components">
+            <div class="pcb-zone">
+              <div class="pcb-zone-title">LED · PWM</div>
+              <div class="led-row">
+                <div class="led-unit">
+                  <div class="led-socket">
+                    <div class="led-bulb led-red" id="led-red" aria-label="紅燈"></div>
+                  </div>
+                  <span class="led-name">紅 IO16</span>
+                  <span class="led-val" id="led-red-val">OFF</span>
+                </div>
+                <div class="led-unit">
+                  <div class="led-socket">
+                    <div class="led-bulb led-yellow" id="led-yellow" aria-label="黃燈"></div>
+                  </div>
+                  <span class="led-name">黃 IO12</span>
+                  <span class="led-val" id="led-yellow-val">OFF</span>
+                </div>
+                <div class="led-unit">
+                  <div class="led-socket">
+                    <div class="led-bulb led-blue" id="led-blue" aria-label="藍燈"></div>
+                  </div>
+                  <span class="led-name">藍 IO13</span>
+                  <span class="led-val" id="led-blue-val">OFF</span>
+                </div>
               </div>
             </div>
-            <div class="rgb-caption" id="rgb-caption">待機關閉 (0, 0, 0)</div>
-          </div>
-        </div>
 
-        <!-- 蜂鳴器與繼電器 -->
-        <div class="actuators-row">
-          <div class="actuator-pill">
-            <span class="actuator-label">
-              <svg class="inline-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <path d="M11 5L6 9H3v6h3l5 4V5z"/>
-                <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>
-              </svg>
-              蜂鳴器 IO14
-            </span>
-            <strong id="buzzer-state" class="actuator-val">靜音</strong>
+            <div class="pcb-zone pcb-zone-rgb">
+              <div class="pcb-zone-title">WS2812 · IO26</div>
+              <div class="rgb-row">
+                <div class="rgb-housing">
+                  <div class="rgb-pixel" id="rgb-0" title="RGB #1"></div>
+                </div>
+                <div class="rgb-housing">
+                  <div class="rgb-pixel" id="rgb-1" title="RGB #2"></div>
+                </div>
+                <div class="rgb-housing">
+                  <div class="rgb-pixel" id="rgb-2" title="RGB #3"></div>
+                </div>
+              </div>
+              <div class="rgb-caption" id="rgb-caption">待機關閉 (0, 0, 0)</div>
+            </div>
           </div>
-          <div class="actuator-pill">
-            <span class="actuator-label">
-              <svg class="inline-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <rect x="4" y="5" width="16" height="14" rx="2"/>
-                <path d="M8 12h4l3-3"/>
-                <circle cx="16" cy="12" r="1"/>
-              </svg>
-              繼電器 IO25
-            </span>
-            <strong id="relay-state" class="actuator-val">關閉 (OFF)</strong>
+
+          <!-- 蜂鳴器與繼電器絲印底列 -->
+          <div class="actuators-row">
+            <div class="actuator-pill">
+              <span class="actuator-label">蜂鳴器 IO14</span>
+              <strong id="buzzer-state" class="actuator-val">靜音</strong>
+            </div>
+            <div class="actuator-pill">
+              <span class="actuator-label">繼電器 IO25</span>
+              <strong id="relay-state" class="actuator-val">關閉 (OFF)</strong>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- 感測器數值區 -->
+      <!-- 感測器數值：瑞士風格十字分隔線錶盤 -->
       <div class="section-block">
         <div class="section-bar">
-          <h3>感測器即時讀數</h3>
-          <button type="button" id="read-sensors-btn" class="btn btn-small">立即讀取感測器</button>
+          <h3>感測器讀數</h3>
+          <button type="button" id="read-sensors-btn" class="btn btn-small">讀取</button>
         </div>
         <div class="telemetry-grid" id="telemetry-grid" aria-live="polite">
           <div class="tel-card">
-            <span class="tel-label">
-              <svg class="inline-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <path d="M14 14.76V5a2 2 0 1 0-4 0v9.76a4 4 0 1 0 4 0z"/>
-              </svg>
-              溫度 (DHT11)
-            </span>
+            <span class="tel-label">溫度 · DHT11</span>
             <strong class="tel-value" id="tel-temp">-- °C</strong>
           </div>
           <div class="tel-card">
-            <span class="tel-label">
-              <svg class="inline-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
-              </svg>
-              濕度 (DHT11)
-            </span>
+            <span class="tel-label">濕度 · DHT11</span>
             <strong class="tel-value" id="tel-hum">-- %</strong>
           </div>
           <div class="tel-card">
-            <span class="tel-label">
-              <svg class="inline-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <circle cx="12" cy="12" r="4"/>
-                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
-              </svg>
-              光敏電阻 IO39
-            </span>
+            <span class="tel-label">光敏 · IO39</span>
             <strong class="tel-value" id="tel-light">--</strong>
           </div>
           <div class="tel-card">
-            <span class="tel-label">
-              <svg class="inline-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <circle cx="12" cy="12" r="8"/>
-                <path d="M12 12l4-4"/>
-              </svg>
-              旋鈕電阻 IO34
-            </span>
+            <span class="tel-label">旋鈕 · IO34</span>
             <strong class="tel-value" id="tel-pot">--</strong>
           </div>
         </div>
       </div>
 
-      <!-- 序列埠／指令紀錄 -->
+      <!-- 序列埠紀錄 -->
       <div class="section-block log-block">
         <div class="section-bar">
-          <h3>序列埠監控紀錄 <span class="mono-meta">115200 BAUD</span></h3>
+          <h3>序列埠紀錄 <span class="mono-meta">115200</span></h3>
           <button type="button" id="clear-log-btn" class="btn btn-small">清除</button>
         </div>
         <div class="serial-log" id="serial-log" role="log" aria-live="polite"></div>
       </div>
     </section>
 
-    <!-- 右欄：自然語言 AI 對話與 Vibe Coding 工作區 -->
+    <!-- 右欄：純白編輯型自然語言與寫程式對話區 -->
     <section class="panel chat-panel" aria-label="自然語言控制對話">
       <div class="panel-header">
-        <div class="panel-title-group">
-          <span class="panel-kicker">COMMAND STUDIO</span>
-          <h2>自然語言控板對話（GPT-6.2-Sol）</h2>
+        <div class="mode-switch" id="chat-mode-switch" role="group" aria-label="運作模式">
+          <button type="button" class="mode-btn is-active" data-mode="auto" aria-pressed="true" title="自動判斷即時指令或撰寫 MicroPython 程式">智慧自動</button>
+          <button type="button" class="mode-btn" data-mode="code" aria-pressed="false" title="強制撰寫 MicroPython 程式並在 ESP32 執行">寫程式模式</button>
         </div>
-        <div class="chat-header-tools">
-          <div class="mode-switch" id="chat-mode-switch" role="group" aria-label="AI 運作模式">
-            <button type="button" class="mode-btn is-active" data-mode="auto" aria-pressed="true" title="AI 自動判斷要用即時指令還是寫 MicroPython 程式">智慧自動</button>
-            <button type="button" class="mode-btn" data-mode="code" aria-pressed="false" title="強制讓 AI 撰寫 MicroPython 程式並在 ESP32 執行">寫程式模式</button>
-          </div>
-          <button type="button" id="clear-chat-btn" class="btn btn-small">新對話</button>
-        </div>
+        <button type="button" id="clear-chat-btn" class="btn btn-small">新對話</button>
       </div>
 
-      <div class="quick-bar" aria-label="常用快捷指令">
-        <span class="quick-label">快捷指令</span>
+      <div class="quick-bar" aria-label="常用指令範例">
+        <span class="quick-label">指令範例</span>
         <div class="quick-chips" id="quick-chips">
           <button type="button" class="chip" data-prompt="讓紅燈亮五次">讓紅燈亮五次</button>
           <button type="button" class="chip" data-prompt="黃燈跟藍燈交替閃爍 5 次">黃藍交替閃 5 次</button>
@@ -236,8 +190,8 @@
           <button type="button" class="chip" data-prompt="蜂鳴器唱小星星">蜂鳴器唱小星星</button>
           <button type="button" class="chip" data-prompt="在 OLED 上顯示「AI 測試成功 準備起飛」">OLED 顯示文字</button>
           <button type="button" class="chip" data-prompt="幫我讀取現在的溫濕度跟光線，如果光線低於 1500 就打開藍燈，不然開黃燈">依光線自動點燈</button>
-          <button type="button" class="chip chip-code" data-prompt="幫我寫一個 Google 小恐龍遊戲在 ESP32 OLED 上玩：有像素小恐龍、仙人掌障礙物、分數顯示、跳躍與撞擊蜂鳴器音效；按板子按鈕 A 開始遊戲與跳躍，Game Over 後再按按鈕 A 重玩。">🦖 小恐龍遊戲</button>
-          <button type="button" class="chip chip-code" data-prompt="幫我寫一個反應速度測試遊戲：OLED 提示準備，隨機等待 1 到 4 秒後亮起紅燈並嗶一聲，按下板子按鈕 A 立即在 OLED 顯示反應毫秒數與評語，再按 A 重測。">⚡ 反應速度測試</button>
+          <button type="button" class="chip chip-code" data-prompt="幫我寫一個 Google 小恐龍遊戲在 ESP32 OLED 上玩：有像素小恐龍、仙人掌障礙物、分數顯示、跳躍與撞擊蜂鳴器音效；按板子按鈕 A 開始遊戲與跳躍，Game Over 後再按按鈕 A 重玩。"><span class="tag-py">PY</span>小恐龍遊戲</button>
+          <button type="button" class="chip chip-code" data-prompt="幫我寫一個反應速度測試遊戲：OLED 提示準備，隨機等待 1 到 4 秒後亮起紅燈並嗶一聲，按下板子按鈕 A 立即在 OLED 顯示反應毫秒數與評語，再按 A 重測。"><span class="tag-py">PY</span>反應速度測試</button>
         </div>
       </div>
 
@@ -245,27 +199,21 @@
 
       <form class="chat-composer" id="chat-form" novalidate>
         <div class="composer-shell">
-          <label for="chat-input" class="visually-hidden">輸入要對 ESP32 說的自然語言指令</label>
+          <label for="chat-input" class="visually-hidden">輸入想對 ESP32 下達的自然語言指令</label>
           <textarea
             id="chat-input"
             name="prompt"
             rows="2"
-            placeholder="直接告訴 AI 想讓 ESP32 做什麼（例如：讓紅燈亮五次、唱小星星、做一個 OLED 小恐龍遊戲）..."
+            placeholder="用白話輸入指令，例如：讓紅燈亮五次、唱小星星、在 OLED 做一個小恐龍遊戲..."
             enterkeyhint="send"
             required
           ></textarea>
           <div class="composer-footer">
-            <span id="composer-hint" class="composer-hint" aria-live="polite">按 Enter 送出，Shift+Enter 換行。未接實機時會先在左側模擬板演示。</span>
+            <span id="composer-hint" class="composer-hint" aria-live="polite">Enter 送出，Shift+Enter 換行。未接板子時會先在左側模擬。</span>
             <div class="composer-btns">
-              <button type="button" id="voice-btn" class="btn btn-ghost btn-small" title="語音輸入指令（需瀏覽器支援）">
-                <svg class="inline-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                  <rect x="9" y="3" width="6" height="11" rx="3"/>
-                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>
-                </svg>
-                語音
-              </button>
-              <button type="submit" id="send-btn" class="btn btn-primary">
-                <span>送出執行</span>
+              <button type="button" id="voice-btn" class="btn btn-ghost btn-small" title="語音輸入指令（需瀏覽器支援）">語音</button>
+              <button type="submit" id="send-btn" class="btn btn-accent">
+                <span>執行</span>
                 <svg class="m-arrow" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                   <path d="M3 8h10M9 4l4 4-4 4"/>
                 </svg>
@@ -310,7 +258,7 @@
               aria-label="顯示或隱藏 API Key"
             >顯示</button>
           </div>
-          <span id="api-key-help" class="field-hint">僅儲存在你的本機瀏覽器 localStorage，絕不會寫入專案檔案或上傳到其他伺服器。</span>
+          <span id="api-key-help" class="field-hint">僅儲存在本機瀏覽器 localStorage，不會寫入專案檔或傳至第三方。</span>
         </div>
 
         <div class="form-group">
@@ -330,7 +278,7 @@
             <button type="button" class="chip chip-sm model-preset" data-model="gpt-6.2-sol">gpt-6.2-sol（預設）</button>
             <button type="button" class="chip chip-sm model-preset" data-model="gpt-6.2-astra">gpt-6.2-astra</button>
           </div>
-          <span id="model-help" class="field-hint">預設使用 OpenAI 官方 Responses API 模型代號 gpt-6.2-sol。</span>
+          <span id="model-help" class="field-hint">預設使用 OpenAI Responses API 模型 gpt-6.2-sol。</span>
         </div>
 
         <div class="form-group">
@@ -346,7 +294,7 @@
             aria-describedby="base-url-help"
             required
           >
-          <span id="base-url-help" class="field-hint">本機伺服器會將請求透過 /api/openai 轉發至 &lt;Base URL&gt;/responses。</span>
+          <span id="base-url-help" class="field-hint">本機伺服器會透過 /api/openai 轉發至 &lt;Base URL&gt;/responses。</span>
         </div>
 
         <div id="settings-error" class="form-error" role="alert" aria-live="polite"></div>
