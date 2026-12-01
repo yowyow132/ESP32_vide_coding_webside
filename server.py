@@ -30,9 +30,10 @@ DEFAULT_BASE_URL = "https://api.openai.com/v1"
 
 mimetypes.add_type("application/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
+mimetypes.add_type("text/plain", ".py")
 
 FORBIDDEN_FILES = {"server.py", "run.bat", "flash_esp32.bat", ".env", ".gitignore"}
-FORBIDDEN_DIRS = {".git", ".venv", "__pycache__", "esp32-firmware"}
+FORBIDDEN_DIRS = {".git", ".venv", "__pycache__"}
 
 
 def is_allowed_base_url(raw: str) -> bool:

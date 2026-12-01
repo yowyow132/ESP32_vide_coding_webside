@@ -204,6 +204,7 @@
   const serialBadge = document.getElementById('serial-badge');
   const modelBadge = document.getElementById('model-badge');
   const connectUsbBtn = document.getElementById('connect-usb-btn');
+  const flashFwBtn = document.getElementById('flash-fw-btn');
   const stopAllBtn = document.getElementById('stop-all-btn');
   const openSettingsBtn = document.getElementById('open-settings-btn');
   const simAudioToggle = document.getElementById('sim-audio-toggle');
@@ -266,6 +267,9 @@
   let serialReader = null;
   let serialReadableClosed = null;
   let serialRxBuffer = '';
+  let rawReplMode = false;
+  let rawRxBuffer = '';
+  let isFlashing = false;
   let cmdSeq = 0;
   const pendingSerialAcks = new Map();
 
@@ -664,6 +668,10 @@
         const { value, done } = await serialReader.read();
         if (done) break;
         if (value) {
+          if (rawReplMode) {
+            rawRxBuffer += value;
+            continue;
+          }
           serialRxBuffer += value;
           const lines = serialRxBuffer.split(/\r?\n/);
           serialRxBuffer = lines.pop() || '';
@@ -765,7 +773,7 @@
           appendLog('info', `韌體握手成功：${JSON.stringify(res.data)}`);
         }
       } catch (_) {
-        appendLog('err', '提醒：未收到 JSON ping 回應。若板子目前燒的是其他程式，請先執行 flash_esp32.bat 燒錄 ai_controller.py。');
+        appendLog('err', '提醒：未收到 AI 韌體回應（可能板子目前燒的是別的程式）。請直接點上方「一鍵燒錄 AI 韌體」按鈕即可更新！');
       }
     } catch (err) {
       if (err && err.name === 'NotFoundError') return;
@@ -773,6 +781,160 @@
       await disconnectSerial();
     }
   }
+
+  function bytesToBase64(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) {
+      bin += String.fromCharCode(bytes[i]);
+    }
+    return btoa(bin);
+  }
+
+  async function writeSerialRaw(text) {
+    if (!serialWriter) throw new Error('序列埠寫入器未開啟');
+    await serialWriter.write(new TextEncoder().encode(text));
+  }
+
+  async function waitForRawPattern(pattern, timeoutMs) {
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      if (rawRxBuffer.includes(pattern)) return;
+      await sleepAbortable(25, null);
+    }
+    throw new Error(`等待裝置進入 ${pattern} 逾時`);
+  }
+
+  async function execRawRepl(pyCode, timeoutMs = 6000) {
+    rawRxBuffer = '';
+    await writeSerialRaw(pyCode + '\x04');
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      const okIdx = rawRxBuffer.indexOf('OK');
+      if (okIdx !== -1) {
+        const tail = rawRxBuffer.slice(okIdx + 2);
+        const eot1 = tail.indexOf('\x04');
+        if (eot1 !== -1) {
+          const eot2 = tail.indexOf('\x04', eot1 + 1);
+          if (eot2 !== -1) {
+            const stdoutText = tail.slice(0, eot1);
+            const stderrText = tail.slice(eot1 + 1, eot2);
+            if (stderrText.trim()) {
+              throw new Error(`ESP32 寫入錯誤：${stderrText.trim()}`);
+            }
+            return stdoutText.trim();
+          }
+        }
+      }
+      await sleepAbortable(20, null);
+    }
+    throw new Error('ESP32 Raw REPL 執行逾時，請重新插拔 USB 再試');
+  }
+
+  async function flashFirmwareViaWebSerial() {
+    if (isFlashing) return;
+    if (!('serial' in navigator)) {
+      appendLog('err', '此瀏覽器不支援 Web Serial，請改用電腦版 Chrome 或 Edge。');
+      return;
+    }
+
+    const ok = window.confirm(
+      '將透過 USB 把 ai_controller.py 寫入 ESP32 的 main.py（會覆蓋原本的 main.py，約需 3 秒）。\n注意：若有開 Thonny 或其他序列埠工具請先關閉。確定繼續嗎？'
+    );
+    if (!ok) return;
+
+    isFlashing = true;
+    flashFwBtn.disabled = true;
+    connectUsbBtn.disabled = true;
+    flashFwBtn.textContent = '準備燒錄...';
+
+    try {
+      const fwResp = await fetch('./esp32-firmware/ai_controller.py', { cache: 'no-store' });
+      if (!fwResp.ok) {
+        throw new Error(`無法下載韌體檔 (${fwResp.status})`);
+      }
+      const fwSource = await fwResp.text();
+      if (!fwSource.includes('def main():')) {
+        throw new Error('韌體內容格式不正確');
+      }
+
+      if (!serialPort) {
+        appendLog('info', '請在瀏覽器彈窗選擇 ESP32 的 USB COM 埠...');
+        const port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 115200 });
+        serialPort = port;
+        serialWriter = port.writable.getWriter();
+        updateSerialStatusUI(true);
+        startSerialReadLoop();
+      }
+
+      rawReplMode = true;
+      rawRxBuffer = '';
+      appendLog('info', '正在中斷 ESP32 目前程式並進入 Raw REPL 燒錄模式...');
+      await writeSerialRaw('\r\x03\x03');
+      await sleepAbortable(250, null);
+      await writeSerialRaw('\r\x03\x03');
+      await sleepAbortable(250, null);
+
+      rawRxBuffer = '';
+      await writeSerialRaw('\r\x01');
+      try {
+        await waitForRawPattern('raw REPL', 1600);
+      } catch (_) {
+        await writeSerialRaw('\r\x03\x03');
+        await sleepAbortable(350, null);
+        rawRxBuffer = '';
+        await writeSerialRaw('\r\x01');
+        await waitForRawPattern('raw REPL', 1800);
+      }
+      await sleepAbortable(60, null);
+
+      const rawBytes = new TextEncoder().encode(fwSource);
+      const CHUNK_SIZE = 384; // 3 的倍數，方便直接 Base64 分段寫入
+      const totalChunks = Math.ceil(rawBytes.length / CHUNK_SIZE);
+
+      await execRawRepl("import ubinascii as _b\n_f = open('main.py', 'wb')\n");
+      for (let i = 0; i < totalChunks; i++) {
+        const slice = rawBytes.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+        const b64 = bytesToBase64(slice);
+        await execRawRepl(`_f.write(_b.a2b_base64('${b64}'))\n`);
+        const pct = Math.round(((i + 1) / totalChunks) * 100);
+        flashFwBtn.textContent = `燒錄中 ${pct}%`;
+      }
+      await execRawRepl("_f.close()\nprint('AI_FLASH_OK')\n");
+
+      appendLog('info', '寫入 main.py 完成，正在重啟 ESP32...');
+      flashFwBtn.textContent = '重啟驗證中...';
+      await writeSerialRaw('\x02'); // Ctrl+B 離開 Raw REPL
+      await sleepAbortable(100, null);
+      rawReplMode = false;
+      serialRxBuffer = '';
+      await writeSerialRaw('\x04'); // Ctrl+D 軟重啟執行新 main.py
+
+      await sleepAbortable(1600, null);
+      const pingRes = await sendSerialCommand({ type: 'ping' }, 3500);
+      if (pingRes && pingRes.ok) {
+        appendLog('info', `網頁一鍵燒錄成功並已連線！${JSON.stringify(pingRes.data)}`);
+        appendChatMessage('ai', '已完成網頁一鍵燒錄並自動連線到你的 ESP32！現在直接輸入「讓紅燈亮五次」就能立刻控制實機。');
+      } else {
+        appendLog('info', '已寫入並重啟 ESP32，請測試下達指令或重新連接 USB。');
+      }
+    } catch (err) {
+      if (err && err.name === 'NotFoundError') {
+        appendLog('info', '已取消選擇 COM 埠。');
+      } else {
+        appendLog('err', `網頁燒錄失敗：${err.message || err}`);
+        appendChatMessage('error', `網頁燒錄失敗：${err.message || err}\n提示：請確認沒有其他軟體（如 Thonny、fps-game 網頁）同時連著這片 ESP32，若按鈕無反應可拔插 USB 再試。`);
+      }
+    } finally {
+      rawReplMode = false;
+      isFlashing = false;
+      flashFwBtn.disabled = false;
+      connectUsbBtn.disabled = false;
+      flashFwBtn.textContent = '一鍵燒錄 AI 韌體';
+    }
+  }
+
+  flashFwBtn.addEventListener('click', flashFirmwareViaWebSerial);
 
   connectUsbBtn.addEventListener('click', () => {
     if (serialPort) disconnectSerial();
@@ -1257,6 +1419,6 @@
   checkLocalProxy();
   appendChatMessage(
     'ai',
-    '歡迎使用 ESP32 AI 指揮官！預設模型已設定為 gpt-6.2-sol。\n1. 先點右上角輸入你的 OpenAI API Key。\n2. 還沒接 ESP32 也可直接輸入「讓紅燈亮五次」測試左側虛擬開發板；接上 ESP32 後點左上角連接 USB 即可控制實機。'
+    '歡迎使用 ESP32 AI 指揮官！預設模型已設定為 gpt-6.2-sol。\n1. 先點右上角輸入你的 OpenAI API Key。\n2. 還沒接 ESP32 也可直接輸入「讓紅燈亮五次」測試左側虛擬開發板。\n3. 接上 ESP32 後，不用開小黑窗，直接點上方黃色的「一鍵燒錄 AI 韌體」就會透過瀏覽器直接燒好並連線！'
   );
 })();

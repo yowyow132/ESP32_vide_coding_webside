@@ -196,6 +196,17 @@ body {
   border-color: transparent;
 }
 
+.btn-warn {
+  background: rgba(250, 204, 21, 0.14);
+  color: #fde047;
+  border-color: rgba(250, 204, 21, 0.44);
+}
+
+.btn-warn:hover:not(:disabled) {
+  background: rgba(250, 204, 21, 0.24);
+  border-color: rgba(250, 204, 21, 0.72);
+}
+
 .btn-danger {
   background: rgba(244, 63, 94, 0.16);
   color: #fda4af;
