@@ -93,7 +93,7 @@ def _poll_serial_lines():
                 if '"all_off"' in line or '"stop"' in line:
                     _abort_flag = True
         else:
-            if len(_rx_buf) < 1024:
+            if len(_rx_buf) < 4096:
                 _rx_buf += ch
 
 

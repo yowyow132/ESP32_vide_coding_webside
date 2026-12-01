@@ -145,7 +145,13 @@
     <section class="panel chat-panel" aria-label="自然語言控制對話">
       <div class="panel-header">
         <h2>自然語言控板對話（GPT-6.2-Sol）</h2>
-        <button type="button" id="clear-chat-btn" class="btn btn-small">新對話</button>
+        <div class="chat-header-tools">
+          <div class="mode-switch" id="chat-mode-switch" role="group" aria-label="AI 運作模式">
+            <button type="button" class="mode-btn is-active" data-mode="auto" aria-pressed="true" title="AI 自動判斷要用即時指令還是寫 MicroPython 程式">智慧自動</button>
+            <button type="button" class="mode-btn" data-mode="code" aria-pressed="false" title="強制讓 AI 撰寫 MicroPython 程式並在 ESP32 執行">寫程式模式</button>
+          </div>
+          <button type="button" id="clear-chat-btn" class="btn btn-small">新對話</button>
+        </div>
       </div>
 
       <div class="quick-bar" aria-label="常用快捷指令">
@@ -158,6 +164,8 @@
           <button type="button" class="chip" data-prompt="蜂鳴器唱小星星">蜂鳴器唱小星星</button>
           <button type="button" class="chip" data-prompt="在 OLED 上顯示「AI 測試成功 準備起飛」">OLED 顯示文字</button>
           <button type="button" class="chip" data-prompt="幫我讀取現在的溫濕度跟光線，如果光線低於 1500 就打開藍燈，不然開黃燈">依光線自動點燈</button>
+          <button type="button" class="chip chip-code" data-prompt="幫我寫一個 Google 小恐龍遊戲在 ESP32 OLED 上玩：有像素小恐龍、仙人掌障礙物、分數顯示、跳躍與撞擊蜂鳴器音效；按板子按鈕 A 開始遊戲與跳躍，Game Over 後再按按鈕 A 重玩。">🦖 小恐龍遊戲</button>
+          <button type="button" class="chip chip-code" data-prompt="幫我寫一個反應速度測試遊戲：OLED 提示準備，隨機等待 1 到 4 秒後亮起紅燈並嗶一聲，按下板子按鈕 A 立即在 OLED 顯示反應毫秒數與評語，再按 A 重測。">⚡ 反應速度測試</button>
         </div>
       </div>
 
@@ -170,7 +178,7 @@
             id="chat-input"
             name="prompt"
             rows="2"
-            placeholder="直接打字告訴 AI 想讓 ESP32 做什麼（例如：讓紅燈亮五次、RGB 變警車燈、唱瑪利歐）..."
+            placeholder="直接打字告訴 AI 想讓 ESP32 做什麼（例如：讓紅燈亮五次、唱生日快樂歌、做一個 Google 小恐龍遊戲）..."
             enterkeyhint="send"
             required
           ></textarea>
@@ -268,6 +276,7 @@
     </div>
   </dialog>
 
+  <script src="./esp32-firmware/ai_controller_bundle.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

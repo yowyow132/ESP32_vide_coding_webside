@@ -175,6 +175,17 @@
                 type: { type: 'string', enum: ['all_off'] },
               },
             },
+            {
+              type: 'object',
+              additionalProperties: false,
+              required: ['type', 'title', 'summary', 'code'],
+              properties: {
+                type: { type: 'string', enum: ['run_micropython'] },
+                title: { type: 'string', description: '程式簡短名稱，例如「Google 小恐龍遊戲」或「反應速度測試」。' },
+                summary: { type: 'string', description: '簡明操作說明（例如按鈕 A/B 功能、如何開始與重玩）。' },
+                code: { type: 'string', description: '完整可直接執行於 EZ Start Kit+ ESP32 MicroPython 的 Python 程式碼，必須包含 from lib.ezkit import * 與安全收尾。' },
+              },
+            },
           ],
         },
       },
@@ -192,9 +203,31 @@
 5. 繼電器：set_relay（on: true/false）。
 6. 感測器：read_sensors 可讀取溫度 temp(°C)、濕度 humidity(%)、光敏電阻 light(0~4095，數值越小越暗)、旋鈕 pot(0~4095)、按鈕狀態。
 7. 全部關閉：all_off；流程暫停：wait(ms)。
+8. 撰寫並執行自訂 MicroPython 程式 (run_micropython)：當使用者要求製作互動遊戲（例如 Google 小恐龍、貪食蛇、打磚塊、反應測試）、需要持續監聽按鈕/旋鈕/感測器的即時迴圈、OLED 像素動畫/繪圖、碼表/計時器，或明確要求寫 Python 程式時，請不要拒絕，直接輸出單一個 run_micropython 動作，附上完整可執行的 MicroPython 程式碼！
+
+EZ Start Kit+ MicroPython API 規範（撰寫 run_micropython 時務必遵守）：
+- 開頭固定寫：\`from lib.ezkit import *\`（禁止重複初始化 I2C、OLED、LED、蜂鳴器腳位，直接用以下已建好的全域物件）。
+- OLED 128×64 繪圖（\`oled\` 為 SSD1306 FrameBuffer）：
+  - \`oled.fill(0)\` 清除緩衝
+  - \`oled.pixel(x, y, 1)\`、\`oled.rect(x, y, w, h, 1)\`、\`oled.fill_rect(x, y, w, h, 1)\`、\`oled.hline(x, y, w, 1)\`、\`oled.vline(x, y, h, 1)\`、\`oled.line(x1, y1, x2, y2, 1)\`
+  - \`oled.text(s, x, y, 1)\`（8x8 英數文字，速度快，適合遊戲分數/HUD）
+  - \`draw_text(oled, x, y, "中文")\`（16px 繁體中文，適合靜態標題）
+  - 務必自訂 \`safe_show()\` 包裝 \`oled.show()\`（捕捉 \`OSError\` 後 \`time.sleep_ms(10)\` 重試一次），避免 100kHz SoftI2C 偶發 ENODEV 當機。
+- 按鈕（低電位觸發）：\`btn_a.value() == 0\`、\`btn_b.value() == 0\` 表示按下；務必做邊緣偵測（記錄 \`prev_a\` / \`prev_b\`）避免按住連觸發。
+- 蜂鳴器（\`buzzer\` PWM）：\`buzzer.freq(hz)\`（50~5000，包 \`try/except\`）、\`buzzer.duty(350)\` 發聲、\`buzzer.duty(0)\` 靜音；遊戲迴圈內請用 \`time.ticks_ms()\` 非阻塞計時關閉音效，不要用長 \`sleep_ms\` 卡住畫面。
+- 單色 LED（PWM 0~1023）：\`led_red_pwm.duty(v)\`、\`led_yellow_pwm.duty(v)\`、\`led_blue_pwm.duty(v)\`。
+- 全彩 RGB（3 顆 WS2812）：\`np_fill(r, g, b)\`、\`np_clear()\`、\`np[i] = (r, g, b); np.write()\`。
+- 繼電器與感測器：\`relay.value(1/0)\`、\`light_sensor.read()\` (0~4095)、\`potentiometer.read()\` (0~4095)、\`dht_sensor.measure()\` + \`dht_sensor.temperature()\` / \`dht_sensor.humidity()\`（包 \`try/except\` 且至少間隔 2 秒）。
+- MicroPython 相容性與安全要求：
+  - 計時一律用 \`time.ticks_ms()\` 與 \`time.ticks_diff(now, prev)\`。
+  - 隨機數用 \`random.randint(a, b)\`（MicroPython 沒有 \`random.choice\`）。
+  - 遊戲建議包含「待機畫面 → 按按鈕開始 → 遊玩 → Game Over → 按按鈕重玩」完整狀態機，並盡可能繪製精緻的點陣圖/幾何造型（例如小恐龍像素陣列與仙人掌）。
+  - 主程式外層務必包 \`try: ... except KeyboardInterrupt: pass finally:\` 並在 \`finally\` 關閉 \`buzzer.duty(0)\`、\`np_clear()\` 與三顆 LED duty 歸零。
 
 注意規則：
-- 當使用者說「亮五次／閃五次」，務必使用 blink_led 且 times=5（若同時要求不同顏色交替，例如黃燈跟藍燈交替閃爍 5 次，可依序排 set_led + wait 或在合理步驟內交錯完成）。
+- 當使用者只是要求簡單的單次亮燈、閃爍、播旋律、顯示文字、讀感測器時，優先使用 1~7 的即時硬體動作即可。
+- 輸出 \`run_micropython\` 時，\`actions\` 陣列只放這一個 \`run_micropython\` 動作，不要混放其他動作，且 \`need_sensor_followup\` 設為 \`false\`。
+- 當使用者說「亮五次／閃五次」，務必使用 blink_led 且 times=5（若同時要求不同顏色交替，可依序排 set_led + wait 或在合理步驟內交錯完成）。
 - 若使用者只是詢問目前溫濕度或光線，或下達「如果太暗就開藍燈」這類條件指令，請先執行 read_sensors 並把 need_sensor_followup 設為 true，系統會把實際感測器讀數回傳給你，屆時第二輪再把 need_sensor_followup 設為 false 並下達最終動作。
 - 收到感測器讀數回傳時，不要再次呼叫 read_sensors，直接根據數值回答並決定是否開燈或操作硬體。
 - 避免無關動作；簡潔明確即可。`;
@@ -249,6 +282,7 @@
   const clearChatBtn = document.getElementById('clear-chat-btn');
   const composerHint = document.getElementById('composer-hint');
   const quickChips = document.getElementById('quick-chips');
+  const chatModeSwitch = document.getElementById('chat-mode-switch');
 
   const settingsDialog = document.getElementById('settings-dialog');
   const settingsForm = document.getElementById('settings-form');
@@ -272,6 +306,12 @@
   let isFlashing = false;
   let cmdSeq = 0;
   const pendingSerialAcks = new Map();
+
+  let chatMode = 'auto';
+  let runningCustomApp = false;
+  let activeCodeCardUi = null;
+  let customAppErrorLines = [];
+  let customAppErrorTimer = null;
 
   let activeAbortController = null;
   let isBusy = false;
@@ -631,13 +671,27 @@
   // ===== Web Serial USB 通訊 =====
   function updateSerialStatusUI(connected) {
     if (connected) {
-      serialBadge.textContent = 'USB ESP32 已連線';
-      serialBadge.className = 'pill pill-usb';
+      if (runningCustomApp) {
+        serialBadge.textContent = 'USB 執行自訂程式';
+        serialBadge.className = 'pill pill-app';
+      } else {
+        serialBadge.textContent = 'USB ESP32 已連線';
+        serialBadge.className = 'pill pill-usb';
+      }
       connectUsbBtn.textContent = '中斷 ESP32';
     } else {
+      runningCustomApp = false;
       serialBadge.textContent = '模擬預覽模式';
       serialBadge.className = 'pill pill-sim';
       connectUsbBtn.textContent = '連接 ESP32 (USB)';
+    }
+  }
+
+  function clearCustomAppErrorCapture() {
+    customAppErrorLines = [];
+    if (customAppErrorTimer) {
+      clearTimeout(customAppErrorTimer);
+      customAppErrorTimer = null;
     }
   }
 
@@ -654,8 +708,29 @@
         pendingSerialAcks.delete(msg.id);
         entry.resolve(msg);
       }
+      return;
     } catch (_) {
-      // 忽略開機雜訊行
+      // 非 JSON 行（例如自訂程式輸出或開機訊息）
+    }
+
+    if (runningCustomApp && activeCodeCardUi) {
+      const isErrStart =
+        line.includes('Traceback (most recent call last)') ||
+        /^(SyntaxError|IndentationError|NameError|TypeError|AttributeError|ValueError|ImportError|MemoryError|OSError|RuntimeError|ZeroDivisionError|KeyError|IndexError):/.test(line);
+      if (customAppErrorLines.length > 0 || isErrStart) {
+        if (customAppErrorLines.length < 18) {
+          customAppErrorLines.push(line);
+        }
+        if (customAppErrorTimer) clearTimeout(customAppErrorTimer);
+        const targetCard = activeCodeCardUi;
+        customAppErrorTimer = setTimeout(() => {
+          const traceText = customAppErrorLines.join('\n');
+          if (targetCard && traceText) {
+            targetCard.showError(traceText);
+          }
+          customAppErrorTimer = null;
+        }, 450);
+      }
     }
   }
 
@@ -712,6 +787,9 @@
     serialReader = null;
     serialWriter = null;
     serialReadableClosed = null;
+    runningCustomApp = false;
+    activeCodeCardUi = null;
+    clearCustomAppErrorCapture();
     updateSerialStatusUI(false);
     appendLog('info', '已中斷 ESP32 USB 連線，切回純模擬模式');
   }
@@ -722,13 +800,16 @@
     }
     const id = `c${++cmdSeq}`;
     const frame = JSON.stringify({ ...payload, id });
+    const encoded = new TextEncoder().encode(frame + '\n');
+    const TX_CHUNK = 64;
+    const effectiveTimeoutMs = timeoutMs + Math.ceil(encoded.length / TX_CHUNK) * 20;
     appendLog('tx', frame);
 
     const ackPromise = new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         pendingSerialAcks.delete(id);
         reject(new Error(`指令 ${payload.type} 等待裝置回應逾時`));
-      }, timeoutMs);
+      }, effectiveTimeoutMs);
 
       function cleanup() {
         clearTimeout(timer);
@@ -747,8 +828,20 @@
       });
     });
 
-    const encoded = new TextEncoder().encode(frame + '\n');
-    await serialWriter.write(encoded);
+    try {
+      for (let offset = 0; offset < encoded.length; offset += TX_CHUNK) {
+        await serialWriter.write(encoded.slice(offset, offset + TX_CHUNK));
+        if (offset + TX_CHUNK < encoded.length) {
+          await sleepAbortable(15, signal);
+        }
+      }
+    } catch (writeErr) {
+      const pending = pendingSerialAcks.get(id);
+      if (pending) {
+        pendingSerialAcks.delete(id);
+        pending.reject(writeErr);
+      }
+    }
     return ackPromise;
   }
 
@@ -830,46 +923,56 @@
     throw new Error('ESP32 Raw REPL 執行逾時，請重新插拔 USB 再試');
   }
 
-  async function flashFirmwareViaWebSerial() {
-    if (isFlashing) return;
-    if (!('serial' in navigator)) {
-      appendLog('err', '此瀏覽器不支援 Web Serial，請改用電腦版 Chrome 或 Edge。');
-      return;
+  async function loadFirmwareSource() {
+    let fetchErr = null;
+    if (location.protocol !== 'file:') {
+      try {
+        const fwResp = await fetch('./esp32-firmware/ai_controller.py', { cache: 'no-store' });
+        if (!fwResp.ok) {
+          throw new Error(`無法下載韌體檔 (${fwResp.status})`);
+        }
+        return await fwResp.text();
+      } catch (err) {
+        fetchErr = err;
+      }
     }
 
-    const ok = window.confirm(
-      '將透過 USB 把 ai_controller.py 寫入 ESP32 的 main.py（會覆蓋原本的 main.py，約需 3 秒）。\n注意：若有開 Thonny 或其他序列埠工具請先關閉。確定繼續嗎？'
-    );
-    if (!ok) return;
+    if (
+      typeof window.ESP32_AI_FIRMWARE_SOURCE === 'string' &&
+      window.ESP32_AI_FIRMWARE_SOURCE.includes('def main():')
+    ) {
+      appendLog('info', '已從內建韌體檔載入 ai_controller.py。');
+      return window.ESP32_AI_FIRMWARE_SOURCE;
+    }
 
-    isFlashing = true;
-    flashFwBtn.disabled = true;
-    connectUsbBtn.disabled = true;
-    flashFwBtn.textContent = '準備燒錄...';
+    if (location.protocol === 'file:') {
+      throw new Error('直接開檔（file://）模式無法讀取外部韌體檔，請改執行 run.bat 透過 http://127.0.0.1:8090/ 開啟網頁。');
+    }
+    throw fetchErr || new Error('無法下載韌體檔');
+  }
 
+  async function ensureSerialConnected() {
+    if (!('serial' in navigator)) {
+      throw new Error('此瀏覽器不支援 Web Serial，請改用電腦版 Chrome 或 Edge。');
+    }
+    if (serialPort && serialWriter) return;
+    appendLog('info', '請在瀏覽器彈窗選擇 ESP32 的 USB COM 埠...');
+    const port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    serialPort = port;
+    serialWriter = port.writable.getWriter();
+    updateSerialStatusUI(true);
+    startSerialReadLoop();
+  }
+
+  async function uploadFileViaRawRepl(filename, sourceText, onProgress) {
+    if (filename !== 'main.py' && filename !== 'user_app.py') {
+      throw new Error(`不允許寫入的目標檔名：${filename}`);
+    }
+    rawReplMode = true;
+    rawRxBuffer = '';
     try {
-      const fwResp = await fetch('./esp32-firmware/ai_controller.py', { cache: 'no-store' });
-      if (!fwResp.ok) {
-        throw new Error(`無法下載韌體檔 (${fwResp.status})`);
-      }
-      const fwSource = await fwResp.text();
-      if (!fwSource.includes('def main():')) {
-        throw new Error('韌體內容格式不正確');
-      }
-
-      if (!serialPort) {
-        appendLog('info', '請在瀏覽器彈窗選擇 ESP32 的 USB COM 埠...');
-        const port = await navigator.serial.requestPort();
-        await port.open({ baudRate: 115200 });
-        serialPort = port;
-        serialWriter = port.writable.getWriter();
-        updateSerialStatusUI(true);
-        startSerialReadLoop();
-      }
-
-      rawReplMode = true;
-      rawRxBuffer = '';
-      appendLog('info', '正在中斷 ESP32 目前程式並進入 Raw REPL 燒錄模式...');
+      appendLog('info', `正在中斷 ESP32 目前程式並進入 Raw REPL 寫入 ${filename}...`);
       await writeSerialRaw('\r\x03\x03');
       await sleepAbortable(250, null);
       await writeSerialRaw('\r\x03\x03');
@@ -888,27 +991,167 @@
       }
       await sleepAbortable(60, null);
 
-      const rawBytes = new TextEncoder().encode(fwSource);
+      const rawBytes = new TextEncoder().encode(sourceText);
       const CHUNK_SIZE = 384; // 3 的倍數，方便直接 Base64 分段寫入
-      const totalChunks = Math.ceil(rawBytes.length / CHUNK_SIZE);
+      const totalChunks = Math.max(1, Math.ceil(rawBytes.length / CHUNK_SIZE));
 
-      await execRawRepl("import ubinascii as _b\n_f = open('main.py', 'wb')\n");
+      await execRawRepl(`import ubinascii as _b\n_f = open('${filename}', 'wb')\n`);
       for (let i = 0; i < totalChunks; i++) {
         const slice = rawBytes.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
         const b64 = bytesToBase64(slice);
-        await execRawRepl(`_f.write(_b.a2b_base64('${b64}'))\n`);
+        if (b64) {
+          await execRawRepl(`_f.write(_b.a2b_base64('${b64}'))\n`);
+        }
         const pct = Math.round(((i + 1) / totalChunks) * 100);
-        flashFwBtn.textContent = `燒錄中 ${pct}%`;
+        if (typeof onProgress === 'function') onProgress(pct);
       }
-      await execRawRepl("_f.close()\nprint('AI_FLASH_OK')\n");
+      await execRawRepl("_f.close()\nprint('UPLOAD_OK')\n");
+
+      await writeSerialRaw('\x02'); // Ctrl+B 離開 Raw REPL
+      await sleepAbortable(120, null);
+      serialRxBuffer = '';
+    } finally {
+      rawReplMode = false;
+    }
+  }
+
+  async function restoreAiControllerMode() {
+    if (!serialPort || !serialWriter) {
+      runningCustomApp = false;
+      activeCodeCardUi = null;
+      return false;
+    }
+    clearCustomAppErrorCapture();
+    appendLog('info', '正在停止自訂程式並重啟 AI 指揮官韌體...');
+    try {
+      await writeSerialRaw('\r\x03\x03');
+      await sleepAbortable(220, null);
+      await writeSerialRaw('\r\x03\x03');
+      await sleepAbortable(120, null);
+      serialRxBuffer = '';
+      await writeSerialRaw('\x04'); // Ctrl+D 軟重啟執行 main.py
+      await sleepAbortable(1500, null);
+
+      const pingRes = await sendSerialCommand({ type: 'ping' }, 3000);
+      runningCustomApp = false;
+      activeCodeCardUi = null;
+      updateSerialStatusUI(true);
+      setSimOled(['ESP32 AI', 'GPT-6.2-SOL', 'USB READY', '']);
+      if (pingRes && pingRes.ok) {
+        appendLog('info', '已恢復 AI 指揮官控板模式！');
+        return true;
+      }
+    } catch (_) {
+      runningCustomApp = false;
+      activeCodeCardUi = null;
+      updateSerialStatusUI(true);
+    }
+    appendLog('info', '已中斷自訂程式（若先前覆蓋過 main.py，請點上方「一鍵燒錄 AI 韌體」恢復控板）。');
+    return false;
+  }
+
+  async function runMicroPythonOnEsp32(code, title, { persistAsMain = false, cardUi = null } = {}) {
+    if (isFlashing) {
+      throw new Error('正在上傳程式中，請稍候再試。');
+    }
+    if (!code || !String(code).trim()) {
+      throw new Error('程式碼內容為空，無法執行。');
+    }
+    if (persistAsMain) {
+      const ok = window.confirm(
+        `確定要將「${title || '自訂程式'}」寫入 ESP32 的 main.py 作為開機自動執行程式嗎？\n（之後點上方「一鍵燒錄 AI 韌體」即可隨時恢復 AI 控板模式）`
+      );
+      if (!ok) return false;
+    }
+
+    isFlashing = true;
+    flashFwBtn.disabled = true;
+    connectUsbBtn.disabled = true;
+    const targetFile = persistAsMain ? 'main.py' : 'user_app.py';
+
+    try {
+      await ensureSerialConnected();
+      if (cardUi) cardUi.setStatus('上傳至 ESP32 0%...', 'running');
+      await uploadFileViaRawRepl(targetFile, code, (pct) => {
+        if (cardUi) cardUi.setStatus(`上傳至 ESP32 ${pct}%...`, 'running');
+      });
+
+      clearCustomAppErrorCapture();
+      runningCustomApp = true;
+      activeCodeCardUi = cardUi;
+      updateSerialStatusUI(true);
+
+      if (persistAsMain) {
+        await writeSerialRaw('\x04'); // Ctrl+D 軟重啟執行新 main.py
+        appendLog('info', `已寫入 main.py 並啟動「${title || '自訂程式'}」。`);
+        if (cardUi) {
+          cardUi.setStatus('✅ 已寫入 main.py 並開機執行！拔掉 USB 重接電源也能玩（點「一鍵燒錄 AI 韌體」可恢復控板）。', 'ok');
+        }
+      } else {
+        await sleepAbortable(100, null);
+        await writeSerialRaw("exec(open('user_app.py').read(), {'__name__': '__main__'})\r\n");
+        appendLog('info', `已在 ESP32 執行「${title || 'user_app.py'}」。`);
+        if (cardUi) {
+          cardUi.setStatus(`✅ 已在 ESP32 執行「${title || '自訂程式'}」！請直接操作板子按鈕；按「停止並回控板」或「急停／全關」即可退出。`, 'ok');
+        }
+      }
+      setSimOled(['CUSTOM APP', String(title || 'USER APP').slice(0, 16), 'RUNNING ON ESP32', '按急停可回控板']);
+      return true;
+    } catch (err) {
+      if (err && err.name === 'NotFoundError') {
+        appendLog('info', '已取消選擇 COM 埠。');
+        if (cardUi) cardUi.setStatus('已取消選擇 COM 埠。', '');
+        return false;
+      }
+      appendLog('err', `執行 MicroPython 失敗：${err.message || err}`);
+      if (cardUi) cardUi.setStatus(`執行失敗：${err.message || err}`, 'err');
+      throw err;
+    } finally {
+      rawReplMode = false;
+      isFlashing = false;
+      flashFwBtn.disabled = false;
+      connectUsbBtn.disabled = false;
+    }
+  }
+
+  async function flashFirmwareViaWebSerial() {
+    if (isFlashing) return;
+    if (!('serial' in navigator)) {
+      appendLog('err', '此瀏覽器不支援 Web Serial，請改用電腦版 Chrome 或 Edge。');
+      return;
+    }
+
+    const ok = window.confirm(
+      '將透過 USB 把 ai_controller.py 寫入 ESP32 的 main.py（會覆蓋原本的 main.py，約需 3 秒）。\n注意：若有開 Thonny 或其他序列埠工具請先關閉。確定繼續嗎？'
+    );
+    if (!ok) return;
+
+    isFlashing = true;
+    flashFwBtn.disabled = true;
+    connectUsbBtn.disabled = true;
+    flashFwBtn.textContent = '準備燒錄...';
+    let serialStage = false;
+
+    try {
+      const fwSource = await loadFirmwareSource();
+      if (!fwSource.includes('def main():')) {
+        throw new Error('韌體內容格式不正確');
+      }
+
+      serialStage = true;
+      await ensureSerialConnected();
+      await uploadFileViaRawRepl('main.py', fwSource, (pct) => {
+        flashFwBtn.textContent = `燒錄中 ${pct}%`;
+      });
 
       appendLog('info', '寫入 main.py 完成，正在重啟 ESP32...');
       flashFwBtn.textContent = '重啟驗證中...';
-      await writeSerialRaw('\x02'); // Ctrl+B 離開 Raw REPL
-      await sleepAbortable(100, null);
-      rawReplMode = false;
-      serialRxBuffer = '';
       await writeSerialRaw('\x04'); // Ctrl+D 軟重啟執行新 main.py
+
+      runningCustomApp = false;
+      activeCodeCardUi = null;
+      clearCustomAppErrorCapture();
+      updateSerialStatusUI(true);
 
       await sleepAbortable(1600, null);
       const pingRes = await sendSerialCommand({ type: 'ping' }, 3500);
@@ -923,7 +1166,10 @@
         appendLog('info', '已取消選擇 COM 埠。');
       } else {
         appendLog('err', `網頁燒錄失敗：${err.message || err}`);
-        appendChatMessage('error', `網頁燒錄失敗：${err.message || err}\n提示：請確認沒有其他軟體（如 Thonny、fps-game 網頁）同時連著這片 ESP32，若按鈕無反應可拔插 USB 再試。`);
+        const hint = serialStage
+          ? '提示：請確認沒有其他軟體（如 Thonny、fps-game 網頁）同時連著這片 ESP32，若按鈕無反應可拔插 USB 再試。'
+          : '提示：讀取韌體檔失敗，若你是直接雙擊 index.html 開啟，請改執行 run.bat 透過 http://127.0.0.1:8090/ 開啟。';
+        appendChatMessage('error', `網頁燒錄失敗：${err.message || err}\n${hint}`);
       }
     } finally {
       rawReplMode = false;
@@ -977,8 +1223,52 @@
       case 'read_sensors': return '讀取感測器';
       case 'wait': return `等待 ${a.ms}ms`;
       case 'all_off': return '全部關閉';
+      case 'run_micropython': return `MicroPython:${a.title || '自訂程式'}`;
       default: return a.type;
     }
+  }
+
+  function estimateActionTimeoutMs(action) {
+    let estimated = 1000;
+    switch (action.type) {
+      case 'blink_led': {
+        const times = clampInt(action.times, 1, 30, 3);
+        const onMs = clampInt(action.on_ms, 50, 3000, 260);
+        const offMs = clampInt(action.off_ms, 50, 3000, 220);
+        estimated = times * (onMs + offMs);
+        break;
+      }
+      case 'led_chase': {
+        const rounds = clampInt(action.rounds, 1, 15, 3);
+        const stepMs = clampInt(action.step_ms, 60, 1000, 150);
+        estimated = rounds * 3 * stepMs;
+        break;
+      }
+      case 'rgb_effect':
+        estimated = clampInt(action.duration_ms, 300, 10000, 2500);
+        break;
+      case 'buzzer_beep': {
+        const times = clampInt(action.times, 1, 20, 1);
+        const onMs = clampInt(action.on_ms, 40, 2000, 120);
+        const offMs = clampInt(action.off_ms, 40, 2000, 100);
+        estimated = times * (onMs + offMs);
+        break;
+      }
+      case 'play_melody': {
+        const notes = action.song !== 'custom' && BUILTIN_MELODIES[action.song]
+          ? BUILTIN_MELODIES[action.song].map(([freq, ms]) => ({ freq, ms }))
+          : (Array.isArray(action.notes) ? action.notes : []);
+        estimated = notes.reduce((sum, n) => sum + clampInt(n && n.ms, 20, 3000, 180) + 45, 0);
+        break;
+      }
+      case 'wait':
+        estimated = clampInt(action.ms, 50, 10000, 500);
+        break;
+      default:
+        estimated = (action.duration_ms || 0);
+        break;
+    }
+    return Math.max(8000, estimated + 5000);
   }
 
   async function executeSingleAction(action, signal) {
@@ -999,11 +1289,32 @@
 
     if (serialPort) {
       // USB 實機模式：同時送出 JSON 給 ESP32，並在前端鏡像同步動畫
-      const timeout = Math.max(8000, (action.duration_ms || 0) + (action.times || 1) * ((action.on_ms || 300) + (action.off_ms || 250)) + 4000);
-      await Promise.all([
-        sendSerialCommand(action, timeout, signal),
-        animateMirrorAction(action, signal),
-      ]);
+      if (
+        action.type === 'play_melody' &&
+        action.song === 'custom' &&
+        Array.isArray(action.notes) &&
+        action.notes.length > 16
+      ) {
+        const MAX_NOTES_PER_CMD = 16;
+        for (let i = 0; i < action.notes.length; i += MAX_NOTES_PER_CMD) {
+          const subAction = {
+            type: 'play_melody',
+            song: 'custom',
+            notes: action.notes.slice(i, i + MAX_NOTES_PER_CMD),
+          };
+          const timeout = estimateActionTimeoutMs(subAction);
+          await Promise.all([
+            sendSerialCommand(subAction, timeout, signal),
+            animateMirrorAction(subAction, signal),
+          ]);
+        }
+      } else {
+        const timeout = estimateActionTimeoutMs(action);
+        await Promise.all([
+          sendSerialCommand(action, timeout, signal),
+          animateMirrorAction(action, signal),
+        ]);
+      }
     } else {
       appendLog('tx', `${JSON.stringify(action)} [模擬]`);
       await animateMirrorAction(action, signal);
@@ -1011,14 +1322,29 @@
     return null;
   }
 
-  async function executeActionList(actions, tagEls, signal) {
+  async function executeActionList(actions, tagEls, signal, codeCards = []) {
     let lastSensorData = null;
+    let codeCardIdx = 0;
     for (let i = 0; i < actions.length; i++) {
       const action = actions[i];
       const tag = tagEls[i];
       if (tag) tag.classList.add('is-running');
-      const data = await executeSingleAction(action, signal);
-      if (data) lastSensorData = data;
+
+      if (action.type === 'run_micropython') {
+        const cardUi = codeCards[codeCardIdx++] || null;
+        if (serialPort) {
+          await runMicroPythonOnEsp32(action.code, action.title, { persistAsMain: false, cardUi });
+        } else if (cardUi) {
+          cardUi.setStatus('未連接 ESP32：請先點右上角連接 USB，再按「▶ 在 ESP32 執行」即可開玩！', '');
+        }
+      } else {
+        if (serialPort && runningCustomApp) {
+          await restoreAiControllerMode();
+        }
+        const data = await executeSingleAction(action, signal);
+        if (data) lastSensorData = data;
+      }
+
       if (tag) {
         tag.classList.remove('is-running');
         tag.classList.add('is-done');
@@ -1039,6 +1365,10 @@
     setSimOled(['ESP32 AI', 'ALL OFF', 'READY', '']);
 
     if (serialPort && serialWriter) {
+      if (runningCustomApp) {
+        await restoreAiControllerMode();
+        return;
+      }
       try {
         const frame = JSON.stringify({ id: `stop_${++cmdSeq}`, type: 'all_off' }) + '\n';
         appendLog('tx', frame.trim());
@@ -1093,10 +1423,14 @@
       throw new Error('尚未設定 OpenAI API Key，請先點右上角「設定 API Key」。');
     }
 
+    const devPrompt = chatMode === 'code'
+      ? `${DEVELOPER_PROMPT}\n\n【目前為寫程式模式】請一律使用 run_micropython 撰寫完整可執行的 MicroPython 程式來滿足使用者需求，不要改用一般單次硬體指令。`
+      : DEVELOPER_PROMPT;
+
     const requestBody = {
       model,
       input: [
-        { role: 'developer', content: DEVELOPER_PROMPT },
+        { role: 'developer', content: devPrompt },
         ...messagesForInput,
       ],
       text: {
@@ -1135,6 +1469,159 @@
   }
 
   // ===== 對話渲染與提交 =====
+  function createCodeCardElement(action) {
+    const codeText = String(action.code || '');
+    const titleText = String(action.title || '自訂 MicroPython 程式');
+    const summaryText = String(action.summary || '');
+    const lineCount = codeText ? codeText.split(/\r?\n/).length : 0;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'code-card';
+
+    const head = document.createElement('div');
+    head.className = 'code-card-head';
+    const titleEl = document.createElement('span');
+    titleEl.className = 'code-card-title';
+    titleEl.textContent = `🐍 ${titleText}`;
+    const badgeEl = document.createElement('span');
+    badgeEl.className = 'action-tag';
+    badgeEl.textContent = 'MicroPython';
+    head.appendChild(titleEl);
+    head.appendChild(badgeEl);
+    wrap.appendChild(head);
+
+    if (summaryText) {
+      const sumEl = document.createElement('div');
+      sumEl.className = 'code-card-summary';
+      sumEl.textContent = summaryText;
+      wrap.appendChild(sumEl);
+    }
+
+    const details = document.createElement('details');
+    details.className = 'code-card-details';
+    details.open = true;
+    const summaryToggle = document.createElement('summary');
+    summaryToggle.textContent = `檢視 MicroPython 程式碼（${lineCount} 行）`;
+    const pre = document.createElement('pre');
+    pre.className = 'code-card-pre';
+    const codeEl = document.createElement('code');
+    codeEl.textContent = codeText;
+    pre.appendChild(codeEl);
+    details.appendChild(summaryToggle);
+    details.appendChild(pre);
+    wrap.appendChild(details);
+
+    const btnRow = document.createElement('div');
+    btnRow.className = 'code-card-actions';
+
+    const runBtn = document.createElement('button');
+    runBtn.type = 'button';
+    runBtn.className = 'btn btn-small btn-primary';
+    runBtn.textContent = '▶ 在 ESP32 執行';
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'btn btn-small btn-warn';
+    saveBtn.textContent = '💾 寫入開機執行 (main.py)';
+
+    const stopBtn = document.createElement('button');
+    stopBtn.type = 'button';
+    stopBtn.className = 'btn btn-small btn-danger';
+    stopBtn.textContent = '⏹ 停止並回控板';
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'btn btn-small';
+    copyBtn.textContent = '📋 複製程式碼';
+
+    btnRow.appendChild(runBtn);
+    btnRow.appendChild(saveBtn);
+    btnRow.appendChild(stopBtn);
+    btnRow.appendChild(copyBtn);
+    wrap.appendChild(btnRow);
+
+    const statusEl = document.createElement('div');
+    statusEl.className = 'code-card-status';
+    statusEl.textContent = '準備就緒，可直接在 ESP32 執行。';
+    wrap.appendChild(statusEl);
+
+    const errBox = document.createElement('div');
+    errBox.className = 'code-card-err';
+    errBox.hidden = true;
+    const errTextEl = document.createElement('div');
+    const fixBtn = document.createElement('button');
+    fixBtn.type = 'button';
+    fixBtn.className = 'btn btn-small btn-primary';
+    fixBtn.style.marginTop = '8px';
+    fixBtn.textContent = '🔧 讓 AI 自動修復';
+    errBox.appendChild(errTextEl);
+    errBox.appendChild(fixBtn);
+    wrap.appendChild(errBox);
+
+    let lastTrace = '';
+    const cardUi = {
+      el: wrap,
+      setStatus(msg, tone = '') {
+        statusEl.textContent = msg;
+        statusEl.className = `code-card-status${tone ? ` is-${tone}` : ''}`;
+      },
+      showError(trace) {
+        lastTrace = trace;
+        errTextEl.textContent = `ESP32 執行發生錯誤：\n${trace}`;
+        errBox.hidden = false;
+        cardUi.setStatus('程式執行發生錯誤，可點下方「讓 AI 自動修復」。', 'err');
+      },
+      clearError() {
+        lastTrace = '';
+        errTextEl.textContent = '';
+        errBox.hidden = true;
+      },
+    };
+
+    runBtn.addEventListener('click', async () => {
+      cardUi.clearError();
+      try {
+        await runMicroPythonOnEsp32(codeText, titleText, { persistAsMain: false, cardUi });
+      } catch (err) {
+        cardUi.setStatus(`執行失敗：${err.message || err}`, 'err');
+      }
+    });
+
+    saveBtn.addEventListener('click', async () => {
+      cardUi.clearError();
+      try {
+        await runMicroPythonOnEsp32(codeText, titleText, { persistAsMain: true, cardUi });
+      } catch (err) {
+        cardUi.setStatus(`寫入失敗：${err.message || err}`, 'err');
+      }
+    });
+
+    stopBtn.addEventListener('click', async () => {
+      cardUi.setStatus('正在停止並切回 AI 控板模式...', 'running');
+      await restoreAiControllerMode();
+      cardUi.setStatus('已停止並切回 AI 控板模式。', '');
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(codeText);
+        copyBtn.textContent = '已複製！';
+        setTimeout(() => { copyBtn.textContent = '📋 複製程式碼'; }, 1400);
+      } catch (_) {
+        cardUi.setStatus('複製失敗，請手動展開程式碼框選複製。', 'err');
+      }
+    });
+
+    fixBtn.addEventListener('click', () => {
+      if (isBusy || !lastTrace) return;
+      submitNaturalCommand(
+        `剛剛這份 MicroPython 程式「${titleText}」在 ESP32 執行時發生以下錯誤，請修正並重新輸出完整可執行的 run_micropython 程式碼：\n${lastTrace}`
+      );
+    });
+
+    return cardUi;
+  }
+
   function appendChatMessage(role, text, actions = []) {
     const card = document.createElement('article');
     card.className = `msg ${role === 'user' ? 'msg-user' : role === 'error' ? 'msg-err' : 'msg-ai'}`;
@@ -1150,6 +1637,7 @@
     card.appendChild(textEl);
 
     const tagEls = [];
+    const codeCards = [];
     if (actions.length > 0) {
       const box = document.createElement('div');
       box.className = 'msg-actions';
@@ -1161,11 +1649,19 @@
         tagEls.push(tag);
       }
       card.appendChild(box);
+
+      for (const a of actions) {
+        if (a && a.type === 'run_micropython') {
+          const cardUi = createCodeCardElement(a);
+          card.appendChild(cardUi.el);
+          codeCards.push(cardUi);
+        }
+      }
     }
 
     chatMessages.appendChild(card);
     chatMessages.scrollTop = chatMessages.scrollHeight;
-    return { card, textEl, tagEls };
+    return { card, textEl, tagEls, codeCards };
   }
 
   function setBusyState(busy, hintText = '') {
@@ -1202,7 +1698,7 @@
       let uiMsg = appendChatMessage('ai', plan.reply || '正在執行指令...', actions);
 
       setBusyState(true, actions.length ? `正在依序執行 ${actions.length} 個硬體動作...` : '完成回覆');
-      const sensorData = await executeActionList(actions, uiMsg.tagEls, signal);
+      const sensorData = await executeActionList(actions, uiMsg.tagEls, signal, uiMsg.codeCards);
 
       // 若模型要求根據真實感測器讀數進行後續判斷（最多追問 1 輪防呆）
       if (plan.need_sensor_followup && sensorData) {
@@ -1216,12 +1712,16 @@
         const plan2 = await callGpt62Sol(round2Input);
         const actions2 = Array.isArray(plan2.actions) ? plan2.actions : [];
         const uiMsg2 = appendChatMessage('ai', plan2.reply || '已完成判斷並執行。', actions2);
-        await executeActionList(actions2, uiMsg2.tagEls, signal);
+        await executeActionList(actions2, uiMsg2.tagEls, signal, uiMsg2.codeCards);
         conversationHistory.push({ role: 'user', content: prompt });
         conversationHistory.push({ role: 'assistant', content: plan2.reply || '' });
       } else {
+        const mpAction = actions.find((a) => a && a.type === 'run_micropython');
+        const historyAssistantText = mpAction
+          ? `${plan.reply || ''}\n\n[已產生 MicroPython 程式：${mpAction.title}]\n\`\`\`python\n${String(mpAction.code || '').slice(0, 8000)}\n\`\`\``
+          : (plan.reply || '');
         conversationHistory.push({ role: 'user', content: prompt });
-        conversationHistory.push({ role: 'assistant', content: plan.reply || '' });
+        conversationHistory.push({ role: 'assistant', content: historyAssistantText });
       }
     } catch (err) {
       if (err && err.name === 'AbortError') {
@@ -1231,7 +1731,10 @@
       }
     } finally {
       activeAbortController = null;
-      setBusyState(false, '按 Enter 送出，Shift+Enter 換行。未接實機時會先在左側模擬板演示。');
+      const defaultHint = chatMode === 'code'
+        ? '寫程式模式：直接描述想製作的遊戲或 ESP32 程式，AI 會寫好 MicroPython 並送上板子執行。'
+        : '按 Enter 送出，Shift+Enter 換行。未接實機時會先在左側模擬板演示。';
+      setBusyState(false, defaultHint);
       chatInput.focus();
     }
   }
@@ -1259,6 +1762,22 @@
       chatForm.requestSubmit();
     }
   });
+
+  if (chatModeSwitch) {
+    chatModeSwitch.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-mode]');
+      if (!btn || isBusy) return;
+      chatMode = btn.dataset.mode === 'code' ? 'code' : 'auto';
+      for (const b of chatModeSwitch.querySelectorAll('button[data-mode]')) {
+        const active = b.dataset.mode === chatMode;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      }
+      composerHint.textContent = chatMode === 'code'
+        ? '寫程式模式：直接描述想製作的遊戲或 ESP32 程式，AI 會寫好 MicroPython 並送上板子執行。'
+        : '智慧自動模式：簡單指令直接控板；要求遊戲或迴圈程式時自動寫 MicroPython 上板執行。';
+    });
+  }
 
   quickChips.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-prompt]');
@@ -1419,6 +1938,6 @@
   checkLocalProxy();
   appendChatMessage(
     'ai',
-    '歡迎使用 ESP32 AI 指揮官！預設模型已設定為 gpt-6.2-sol。\n1. 先點右上角輸入你的 OpenAI API Key。\n2. 還沒接 ESP32 也可直接輸入「讓紅燈亮五次」測試左側虛擬開發板。\n3. 接上 ESP32 後，不用開小黑窗，直接點上方黃色的「一鍵燒錄 AI 韌體」就會透過瀏覽器直接燒好並連線！'
+    '歡迎使用 ESP32 AI 指揮官！預設模型已設定為 gpt-6.2-sol。\n1. 先點右上角輸入你的 OpenAI API Key。\n2. 還沒接 ESP32 也可直接輸入「讓紅燈亮五次」測試左側虛擬開發板。\n3. 接上 ESP32 後，點上方黃色的「一鍵燒錄 AI 韌體」就會透過瀏覽器直接燒好並連線。\n4. 想做互動小遊戲（如 Google 小恐龍、反應速度測試），直接點上方紫色標籤或告訴 AI，就會幫你寫 MicroPython 程式並直接送到 ESP32 執行！'
   );
 })();

@@ -840,6 +840,155 @@ dialog::backdrop {
   gap: 8px;
 }
 
+/* 模式切換與 Vibe Coding MicroPython 程式卡片 */
+.chat-header-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mode-switch {
+  display: inline-flex;
+  align-items: center;
+  background: #0b1220;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.mode-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 0.76rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.mode-btn.is-active {
+  background: rgba(34, 211, 238, 0.2);
+  color: #cffafe;
+  font-weight: 600;
+}
+
+.chip-code {
+  border-color: rgba(167, 139, 250, 0.45);
+  background: rgba(139, 92, 246, 0.12);
+}
+
+.chip-code:hover {
+  border-color: #a78bfa;
+  background: rgba(139, 92, 246, 0.24);
+}
+
+.pill-app {
+  background: rgba(139, 92, 246, 0.2);
+  color: #ddd6fe;
+  border-color: rgba(167, 139, 250, 0.45);
+}
+
+.code-card {
+  margin-top: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  border-radius: 10px;
+  background: #080d17;
+  overflow: hidden;
+}
+
+.code-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(34, 211, 238, 0.08);
+  border-bottom: 1px solid var(--border);
+}
+
+.code-card-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #e0f2fe;
+}
+
+.code-card-summary {
+  padding: 8px 12px 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
+
+.code-card-details {
+  padding: 8px 12px;
+}
+
+.code-card-details summary {
+  cursor: pointer;
+  font-size: 0.76rem;
+  color: #94a3b8;
+  user-select: none;
+  margin-bottom: 6px;
+}
+
+.code-card-pre {
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  background: #04070d;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: #e2e8f0;
+  tab-size: 4;
+}
+
+.code-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.code-card-status {
+  padding: 0 12px 8px;
+  font-size: 0.77rem;
+  color: #94a3b8;
+}
+
+.code-card-status.is-ok {
+  color: #34d399;
+}
+
+.code-card-status.is-err {
+  color: #fb7185;
+}
+
+.code-card-status.is-running {
+  color: #38bdf8;
+}
+
+.code-card-err {
+  margin: 0 12px 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(244, 63, 94, 0.12);
+  border: 1px solid rgba(244, 63, 94, 0.4);
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  color: #fecdd3;
+  white-space: pre-wrap;
+  max-height: 140px;
+  overflow: auto;
+}
+
 @media (max-width: 960px) {
   .workbench {
     grid-template-columns: 1fr;

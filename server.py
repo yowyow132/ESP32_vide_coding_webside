@@ -10,7 +10,9 @@ import argparse
 import http.server
 import json
 import mimetypes
+import os
 import socketserver
+import ssl
 import sys
 import urllib.error
 import urllib.request
@@ -46,6 +48,21 @@ def is_allowed_base_url(raw: str) -> bool:
     if parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost"):
         return True
     return False
+
+
+def sanitize_ssl_keylog_env():
+    """Ignore SSLKEYLOGFILE when it points to an unwritable/missing directory."""
+    keylog = (os.environ.get("SSLKEYLOGFILE") or "").strip()
+    if not keylog:
+        return
+    try:
+        ssl.create_default_context()
+    except OSError as exc:
+        os.environ.pop("SSLKEYLOGFILE", None)
+        print(
+            f"[提示] 偵測到無效的 SSLKEYLOGFILE（{keylog}：{exc}），已於本伺服器略過。",
+            flush=True,
+        )
 
 
 class AppHandler(http.server.BaseHTTPRequestHandler):
@@ -138,7 +155,8 @@ class AppHandler(http.server.BaseHTTPRequestHandler):
         )
 
         try:
-            with urllib.request.urlopen(req, timeout=45) as resp:
+            sanitize_ssl_keylog_env()
+            with urllib.request.urlopen(req, timeout=120) as resp:
                 resp_body = resp.read()
                 ctype = resp.headers.get("Content-Type") or "application/json; charset=utf-8"
                 self._send_bytes(resp.status, ctype, resp_body)
@@ -160,6 +178,7 @@ class ThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 
 def main():
+    sanitize_ssl_keylog_env()
     parser = argparse.ArgumentParser(description="ESP32 AI 指揮官本機伺服器")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8090)
