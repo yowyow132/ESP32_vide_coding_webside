@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ESP32 AI 指揮官 — GPT-6.2-Sol 自然語言控板</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">AI</div>
+      <div class="brand-text">
+        <div class="brand-title">ESP32 AI 指揮官</div>
+        <div class="brand-sub">EZ Start Kit+ 自然語言硬體控制工作台</div>
+      </div>
+    </div>
+
+    <div class="topbar-status" aria-live="polite">
+      <span id="proxy-badge" class="pill pill-muted">偵測代理中...</span>
+      <span id="serial-badge" class="pill pill-sim">模擬預覽模式</span>
+      <span id="model-badge" class="pill pill-accent">gpt-6.2-sol</span>
+    </div>
+
+    <div class="topbar-actions">
+      <button type="button" id="connect-usb-btn" class="btn btn-primary">連接 ESP32 (USB)</button>
+      <button type="button" id="stop-all-btn" class="btn btn-danger">急停／全關</button>
+      <button type="button" id="open-settings-btn" class="btn btn-ghost" command="show-modal" commandfor="settings-dialog">設定 API Key</button>
+    </div>
+  </header>
+
+  <main class="workbench">
+    <!-- 左欄：EZ Start Kit+ 硬體即時鏡像、感測器與序列埠紀錄 -->
+    <section class="panel hardware-panel" aria-label="ESP32 硬體狀態與模擬">
+      <div class="panel-header">
+        <h2>EZ Start Kit+ 硬體即時鏡像</h2>
+        <div class="panel-tools">
+          <label class="toggle-inline" for="sim-audio-toggle">
+            <input type="checkbox" id="sim-audio-toggle" checked>
+            <span>網頁同步發聲</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="board-surface" id="board-mirror">
+        <!-- OLED 128x64 螢幕模擬 -->
+        <div class="oled-bezel" aria-label="OLED 螢幕顯示預覽">
+          <div class="oled-header">
+            <span>OLED 128×64 (I2C)</span>
+            <span id="oled-status-dot" class="dot dot-ok" aria-hidden="true"></span>
+          </div>
+          <div class="oled-screen" id="oled-screen">
+            <div class="oled-line" id="oled-line-0">ESP32 AI</div>
+            <div class="oled-line" id="oled-line-1">GPT-6.2-SOL</div>
+            <div class="oled-line" id="oled-line-2">SIM READY</div>
+            <div class="oled-line" id="oled-line-3"></div>
+          </div>
+        </div>
+
+        <!-- 單色 LED 區 + WS2812 RGB 燈條區 -->
+        <div class="indicators-grid">
+          <div class="subcard">
+            <div class="subcard-title">板載單色 LED（PWM 亮度）</div>
+            <div class="led-row">
+              <div class="led-unit">
+                <div class="led-bulb led-red" id="led-red" aria-label="紅燈"></div>
+                <span class="led-name">紅燈 IO16</span>
+                <span class="led-val" id="led-red-val">OFF</span>
+              </div>
+              <div class="led-unit">
+                <div class="led-bulb led-yellow" id="led-yellow" aria-label="黃燈"></div>
+                <span class="led-name">黃燈 IO12</span>
+                <span class="led-val" id="led-yellow-val">OFF</span>
+              </div>
+              <div class="led-unit">
+                <div class="led-bulb led-blue" id="led-blue" aria-label="藍燈"></div>
+                <span class="led-name">藍燈 IO13</span>
+                <span class="led-val" id="led-blue-val">OFF</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="subcard">
+            <div class="subcard-title">WS2812 全彩 RGB（IO26）</div>
+            <div class="rgb-row">
+              <div class="rgb-pixel" id="rgb-0" title="RGB #1"></div>
+              <div class="rgb-pixel" id="rgb-1" title="RGB #2"></div>
+              <div class="rgb-pixel" id="rgb-2" title="RGB #3"></div>
+            </div>
+            <div class="rgb-caption" id="rgb-caption">待機關閉 (0, 0, 0)</div>
+          </div>
+        </div>
+
+        <!-- 蜂鳴器與繼電器 -->
+        <div class="actuators-row">
+          <div class="actuator-pill">
+            <span class="actuator-label">蜂鳴器 IO14</span>
+            <strong id="buzzer-state" class="actuator-val">靜音</strong>
+          </div>
+          <div class="actuator-pill">
+            <span class="actuator-label">繼電器 IO25</span>
+            <strong id="relay-state" class="actuator-val">關閉 (OFF)</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- 感測器數值區 -->
+      <div class="section-block">
+        <div class="section-bar">
+          <h3>感測器即時讀數</h3>
+          <button type="button" id="read-sensors-btn" class="btn btn-small">立即讀取感測器</button>
+        </div>
+        <div class="telemetry-grid" id="telemetry-grid" aria-live="polite">
+          <div class="tel-card">
+            <span class="tel-label">溫度 (DHT11)</span>
+            <strong class="tel-value" id="tel-temp">-- °C</strong>
+          </div>
+          <div class="tel-card">
+            <span class="tel-label">濕度 (DHT11)</span>
+            <strong class="tel-value" id="tel-hum">-- %</strong>
+          </div>
+          <div class="tel-card">
+            <span class="tel-label">光敏電阻 IO39</span>
+            <strong class="tel-value" id="tel-light">--</strong>
+          </div>
+          <div class="tel-card">
+            <span class="tel-label">旋鈕電阻 IO34</span>
+            <strong class="tel-value" id="tel-pot">--</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- 序列埠／指令紀錄 -->
+      <div class="section-block log-block">
+        <div class="section-bar">
+          <h3>硬體指令與序列埠紀錄</h3>
+          <button type="button" id="clear-log-btn" class="btn btn-small">清除</button>
+        </div>
+        <div class="serial-log" id="serial-log" role="log" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- 右欄：自然語言 AI 對話區 -->
+    <section class="panel chat-panel" aria-label="自然語言控制對話">
+      <div class="panel-header">
+        <h2>自然語言控板對話（GPT-6.2-Sol）</h2>
+        <button type="button" id="clear-chat-btn" class="btn btn-small">新對話</button>
+      </div>
+
+      <div class="quick-bar" aria-label="常用快捷指令">
+        <span class="quick-label">試試看：</span>
+        <div class="quick-chips" id="quick-chips">
+          <button type="button" class="chip" data-prompt="讓紅燈亮五次">讓紅燈亮五次</button>
+          <button type="button" class="chip" data-prompt="黃燈跟藍燈交替閃爍 5 次">黃藍交替閃 5 次</button>
+          <button type="button" class="chip" data-prompt="三顆燈輪流跑馬燈 4 圈">三燈跑馬燈</button>
+          <button type="button" class="chip" data-prompt="RGB 燈變成彩虹跑馬燈 4 秒">RGB 彩虹 4 秒</button>
+          <button type="button" class="chip" data-prompt="蜂鳴器唱小星星">蜂鳴器唱小星星</button>
+          <button type="button" class="chip" data-prompt="在 OLED 上顯示「AI 測試成功 準備起飛」">OLED 顯示文字</button>
+          <button type="button" class="chip" data-prompt="幫我讀取現在的溫濕度跟光線，如果光線低於 1500 就打開藍燈，不然開黃燈">依光線自動點燈</button>
+        </div>
+      </div>
+
+      <div class="chat-messages" id="chat-messages" role="log" aria-live="polite"></div>
+
+      <form class="chat-composer" id="chat-form" novalidate>
+        <div class="composer-row">
+          <label for="chat-input" class="visually-hidden">輸入要對 ESP32 說的自然語言指令</label>
+          <textarea
+            id="chat-input"
+            name="prompt"
+            rows="2"
+            placeholder="直接打字告訴 AI 想讓 ESP32 做什麼（例如：讓紅燈亮五次、RGB 變警車燈、唱瑪利歐）..."
+            enterkeyhint="send"
+            required
+          ></textarea>
+          <div class="composer-btns">
+            <button type="button" id="voice-btn" class="btn btn-ghost" title="語音輸入指令（需瀏覽器支援）">語音</button>
+            <button type="submit" id="send-btn" class="btn btn-primary">送出執行</button>
+          </div>
+        </div>
+        <div class="composer-meta">
+          <span id="composer-hint" aria-live="polite">按 Enter 送出，Shift+Enter 換行。未接實機時會先在左側模擬板演示。</span>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <!-- 原生 Modal 設定視窗（符合 Modern Web Guidance 規範） -->
+  <dialog id="settings-dialog" closedby="any" aria-labelledby="settings-title">
+    <div class="dialog-card">
+      <div class="dialog-head">
+        <h1 id="settings-title">OpenAI API 與模型設定</h1>
+        <button type="button" id="settings-close-x" class="btn-icon" aria-label="關閉設定">✕</button>
+      </div>
+
+      <form id="settings-form" method="dialog">
+        <div class="form-group">
+          <label for="api-key-input">OpenAI API Key <span aria-hidden="true">*</span></label>
+          <div class="input-with-toggle">
+            <input
+              id="api-key-input"
+              name="api_key"
+              type="password"
+              placeholder="sk-..."
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              aria-describedby="api-key-help"
+              autofocus
+              required
+            >
+            <button
+              type="button"
+              id="toggle-key-vis"
+              class="btn btn-small"
+              aria-pressed="false"
+              aria-label="顯示或隱藏 API Key"
+            >顯示</button>
+          </div>
+          <span id="api-key-help" class="field-hint">僅儲存在你的本機瀏覽器 localStorage，絕不會寫入專案檔案或上傳到其他伺服器。</span>
+        </div>
+
+        <div class="form-group">
+          <label for="model-input">模型名稱（Model ID）</label>
+          <input
+            id="model-input"
+            name="model"
+            type="text"
+            value="gpt-6.2-sol"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-describedby="model-help"
+            required
+          >
+          <div class="preset-row">
+            <button type="button" class="chip chip-sm model-preset" data-model="gpt-6.2-sol">gpt-6.2-sol（預設）</button>
+            <button type="button" class="chip chip-sm model-preset" data-model="gpt-6.2-astra">gpt-6.2-astra</button>
+          </div>
+          <span id="model-help" class="field-hint">預設使用 OpenAI 官方 Responses API 模型代號 gpt-6.2-sol。</span>
+        </div>
+
+        <div class="form-group">
+          <label for="base-url-input">API Base URL</label>
+          <input
+            id="base-url-input"
+            name="base_url"
+            type="url"
+            value="https://api.openai.com/v1"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-describedby="base-url-help"
+            required
+          >
+          <span id="base-url-help" class="field-hint">本機伺服器會將請求透過 /api/openai 轉發至 &lt;Base URL&gt;/responses。</span>
+        </div>
+
+        <div id="settings-error" class="form-error" role="alert" aria-live="polite"></div>
+
+        <div class="dialog-actions">
+          <button type="button" id="settings-cancel-btn" class="btn btn-ghost">取消</button>
+          <button type="submit" id="settings-save-btn" class="btn btn-primary" value="save">儲存設定</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <script src="./app.js"></script>
+</body>
+</html>
