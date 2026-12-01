@@ -386,8 +386,8 @@ EZ Start Kit+ MicroPython API 規範（撰寫 run_micropython 時務必遵守）
     modelBadge.textContent = s.model;
     if (!s.apiKey) {
       openSettingsBtn.textContent = '設定 API Key（未填）';
-      openSettingsBtn.classList.add('btn-primary');
-      openSettingsBtn.classList.remove('btn-ghost');
+      openSettingsBtn.classList.add('btn-ghost');
+      openSettingsBtn.classList.remove('btn-primary');
     } else {
       openSettingsBtn.textContent = 'API 設定';
       openSettingsBtn.classList.remove('btn-primary');
@@ -1938,6 +1938,6 @@ EZ Start Kit+ MicroPython API 規範（撰寫 run_micropython 時務必遵守）
   checkLocalProxy();
   appendChatMessage(
     'ai',
-    '歡迎使用 ESP32 AI 指揮官！預設模型已設定為 gpt-6.2-sol。\n1. 先點右上角輸入你的 OpenAI API Key。\n2. 還沒接 ESP32 也可直接輸入「讓紅燈亮五次」測試左側虛擬開發板。\n3. 接上 ESP32 後，點上方黃色的「一鍵燒錄 AI 韌體」就會透過瀏覽器直接燒好並連線。\n4. 想做互動小遊戲（如 Google 小恐龍、反應速度測試），直接點上方紫色標籤或告訴 AI，就會幫你寫 MicroPython 程式並直接送到 ESP32 執行！'
+    '歡迎使用 ESP32 AI 指揮官！預設模型已設定為 gpt-6.2-sol。\n1. 先點右上角輸入你的 OpenAI API Key。\n2. 還沒接 ESP32 也可直接輸入「讓紅燈亮五次」測試左側虛擬開發板。\n3. 接上 ESP32 後，點上方黃色的「一鍵燒錄 AI 韌體」就會透過瀏覽器直接燒好並連線。\n4. 想做互動小遊戲（如 Google 小恐龍、反應速度測試），直接點上方綠色標籤或告訴 AI，就會幫你寫 MicroPython 程式並直接送到 ESP32 執行！'
   );
 })();

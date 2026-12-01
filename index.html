@@ -2,17 +2,30 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0a0d14">
   <title>ESP32 AI 指揮官 — GPT-6.2-Sol 自然語言控板</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
+  <a class="skip-link" href="#main-workbench">跳至主工作區</a>
+
   <header class="topbar">
     <div class="brand">
-      <div class="brand-mark" aria-hidden="true">AI</div>
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="7" y="7" width="10" height="10" rx="2"/>
+          <path d="M9.5 10.5h5v3h-5z"/>
+          <path d="M9 3v4M12 3v4M15 3v4M9 17v4M12 17v4M15 17v4M3 9h4M3 12h4M3 15h4M17 9h4M17 12h4M17 15h4"/>
+        </svg>
+      </div>
       <div class="brand-text">
         <div class="brand-title">ESP32 AI 指揮官</div>
-        <div class="brand-sub">EZ Start Kit+ 自然語言硬體控制工作台</div>
+        <div class="brand-sub">EZ Start Kit+ 自然語言硬體控制與 Vibe Coding 工作台</div>
       </div>
     </div>
 
@@ -30,11 +43,14 @@
     </div>
   </header>
 
-  <main class="workbench">
-    <!-- 左欄：EZ Start Kit+ 硬體即時鏡像、感測器與序列埠紀錄 -->
+  <main id="main-workbench" class="workbench">
+    <!-- 左欄：EZ Start Kit+ 實體風格電路板鏡像、感測器與序列埠紀錄 -->
     <section class="panel hardware-panel" aria-label="ESP32 硬體狀態與模擬">
       <div class="panel-header">
-        <h2>EZ Start Kit+ 硬體即時鏡像</h2>
+        <div class="panel-title-group">
+          <span class="panel-kicker">HARDWARE BENCH</span>
+          <h2>EZ Start Kit+ 硬體即時鏡像</h2>
+        </div>
         <div class="panel-tools">
           <label class="toggle-inline" for="sim-audio-toggle">
             <input type="checkbox" id="sim-audio-toggle" checked>
@@ -44,10 +60,16 @@
       </div>
 
       <div class="board-surface" id="board-mirror">
+        <div class="pcb-silkscreen" aria-hidden="true">
+          <span class="pcb-pad"></span>
+          <span class="pcb-label">CIRCUS Pi · EZ START KIT+ V2.04 · ESP32</span>
+          <span class="pcb-pad"></span>
+        </div>
+
         <!-- OLED 128x64 螢幕模擬 -->
         <div class="oled-bezel" aria-label="OLED 螢幕顯示預覽">
           <div class="oled-header">
-            <span>OLED 128×64 (I2C)</span>
+            <span>OLED 128×64 · SSD1306 I2C 100kHz</span>
             <span id="oled-status-dot" class="dot dot-ok" aria-hidden="true"></span>
           </div>
           <div class="oled-screen" id="oled-screen">
@@ -64,17 +86,23 @@
             <div class="subcard-title">板載單色 LED（PWM 亮度）</div>
             <div class="led-row">
               <div class="led-unit">
-                <div class="led-bulb led-red" id="led-red" aria-label="紅燈"></div>
+                <div class="led-socket">
+                  <div class="led-bulb led-red" id="led-red" aria-label="紅燈"></div>
+                </div>
                 <span class="led-name">紅燈 IO16</span>
                 <span class="led-val" id="led-red-val">OFF</span>
               </div>
               <div class="led-unit">
-                <div class="led-bulb led-yellow" id="led-yellow" aria-label="黃燈"></div>
+                <div class="led-socket">
+                  <div class="led-bulb led-yellow" id="led-yellow" aria-label="黃燈"></div>
+                </div>
                 <span class="led-name">黃燈 IO12</span>
                 <span class="led-val" id="led-yellow-val">OFF</span>
               </div>
               <div class="led-unit">
-                <div class="led-bulb led-blue" id="led-blue" aria-label="藍燈"></div>
+                <div class="led-socket">
+                  <div class="led-bulb led-blue" id="led-blue" aria-label="藍燈"></div>
+                </div>
                 <span class="led-name">藍燈 IO13</span>
                 <span class="led-val" id="led-blue-val">OFF</span>
               </div>
@@ -84,9 +112,15 @@
           <div class="subcard">
             <div class="subcard-title">WS2812 全彩 RGB（IO26）</div>
             <div class="rgb-row">
-              <div class="rgb-pixel" id="rgb-0" title="RGB #1"></div>
-              <div class="rgb-pixel" id="rgb-1" title="RGB #2"></div>
-              <div class="rgb-pixel" id="rgb-2" title="RGB #3"></div>
+              <div class="rgb-housing">
+                <div class="rgb-pixel" id="rgb-0" title="RGB #1"></div>
+              </div>
+              <div class="rgb-housing">
+                <div class="rgb-pixel" id="rgb-1" title="RGB #2"></div>
+              </div>
+              <div class="rgb-housing">
+                <div class="rgb-pixel" id="rgb-2" title="RGB #3"></div>
+              </div>
             </div>
             <div class="rgb-caption" id="rgb-caption">待機關閉 (0, 0, 0)</div>
           </div>
@@ -95,11 +129,24 @@
         <!-- 蜂鳴器與繼電器 -->
         <div class="actuators-row">
           <div class="actuator-pill">
-            <span class="actuator-label">蜂鳴器 IO14</span>
+            <span class="actuator-label">
+              <svg class="inline-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M11 5L6 9H3v6h3l5 4V5z"/>
+                <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>
+              </svg>
+              蜂鳴器 IO14
+            </span>
             <strong id="buzzer-state" class="actuator-val">靜音</strong>
           </div>
           <div class="actuator-pill">
-            <span class="actuator-label">繼電器 IO25</span>
+            <span class="actuator-label">
+              <svg class="inline-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <rect x="4" y="5" width="16" height="14" rx="2"/>
+                <path d="M8 12h4l3-3"/>
+                <circle cx="16" cy="12" r="1"/>
+              </svg>
+              繼電器 IO25
+            </span>
             <strong id="relay-state" class="actuator-val">關閉 (OFF)</strong>
           </div>
         </div>
@@ -113,19 +160,41 @@
         </div>
         <div class="telemetry-grid" id="telemetry-grid" aria-live="polite">
           <div class="tel-card">
-            <span class="tel-label">溫度 (DHT11)</span>
+            <span class="tel-label">
+              <svg class="inline-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M14 14.76V5a2 2 0 1 0-4 0v9.76a4 4 0 1 0 4 0z"/>
+              </svg>
+              溫度 (DHT11)
+            </span>
             <strong class="tel-value" id="tel-temp">-- °C</strong>
           </div>
           <div class="tel-card">
-            <span class="tel-label">濕度 (DHT11)</span>
+            <span class="tel-label">
+              <svg class="inline-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+              </svg>
+              濕度 (DHT11)
+            </span>
             <strong class="tel-value" id="tel-hum">-- %</strong>
           </div>
           <div class="tel-card">
-            <span class="tel-label">光敏電阻 IO39</span>
+            <span class="tel-label">
+              <svg class="inline-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"/>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+              </svg>
+              光敏電阻 IO39
+            </span>
             <strong class="tel-value" id="tel-light">--</strong>
           </div>
           <div class="tel-card">
-            <span class="tel-label">旋鈕電阻 IO34</span>
+            <span class="tel-label">
+              <svg class="inline-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="12" cy="12" r="8"/>
+                <path d="M12 12l4-4"/>
+              </svg>
+              旋鈕電阻 IO34
+            </span>
             <strong class="tel-value" id="tel-pot">--</strong>
           </div>
         </div>
@@ -134,17 +203,20 @@
       <!-- 序列埠／指令紀錄 -->
       <div class="section-block log-block">
         <div class="section-bar">
-          <h3>硬體指令與序列埠紀錄</h3>
+          <h3>序列埠監控紀錄 <span class="mono-meta">115200 BAUD</span></h3>
           <button type="button" id="clear-log-btn" class="btn btn-small">清除</button>
         </div>
         <div class="serial-log" id="serial-log" role="log" aria-live="polite"></div>
       </div>
     </section>
 
-    <!-- 右欄：自然語言 AI 對話區 -->
+    <!-- 右欄：自然語言 AI 對話與 Vibe Coding 工作區 -->
     <section class="panel chat-panel" aria-label="自然語言控制對話">
       <div class="panel-header">
-        <h2>自然語言控板對話（GPT-6.2-Sol）</h2>
+        <div class="panel-title-group">
+          <span class="panel-kicker">COMMAND STUDIO</span>
+          <h2>自然語言控板對話（GPT-6.2-Sol）</h2>
+        </div>
         <div class="chat-header-tools">
           <div class="mode-switch" id="chat-mode-switch" role="group" aria-label="AI 運作模式">
             <button type="button" class="mode-btn is-active" data-mode="auto" aria-pressed="true" title="AI 自動判斷要用即時指令還是寫 MicroPython 程式">智慧自動</button>
@@ -155,7 +227,7 @@
       </div>
 
       <div class="quick-bar" aria-label="常用快捷指令">
-        <span class="quick-label">試試看：</span>
+        <span class="quick-label">快捷指令</span>
         <div class="quick-chips" id="quick-chips">
           <button type="button" class="chip" data-prompt="讓紅燈亮五次">讓紅燈亮五次</button>
           <button type="button" class="chip" data-prompt="黃燈跟藍燈交替閃爍 5 次">黃藍交替閃 5 次</button>
@@ -172,23 +244,34 @@
       <div class="chat-messages" id="chat-messages" role="log" aria-live="polite"></div>
 
       <form class="chat-composer" id="chat-form" novalidate>
-        <div class="composer-row">
+        <div class="composer-shell">
           <label for="chat-input" class="visually-hidden">輸入要對 ESP32 說的自然語言指令</label>
           <textarea
             id="chat-input"
             name="prompt"
             rows="2"
-            placeholder="直接打字告訴 AI 想讓 ESP32 做什麼（例如：讓紅燈亮五次、唱生日快樂歌、做一個 Google 小恐龍遊戲）..."
+            placeholder="直接告訴 AI 想讓 ESP32 做什麼（例如：讓紅燈亮五次、唱小星星、做一個 OLED 小恐龍遊戲）..."
             enterkeyhint="send"
             required
           ></textarea>
-          <div class="composer-btns">
-            <button type="button" id="voice-btn" class="btn btn-ghost" title="語音輸入指令（需瀏覽器支援）">語音</button>
-            <button type="submit" id="send-btn" class="btn btn-primary">送出執行</button>
+          <div class="composer-footer">
+            <span id="composer-hint" class="composer-hint" aria-live="polite">按 Enter 送出，Shift+Enter 換行。未接實機時會先在左側模擬板演示。</span>
+            <div class="composer-btns">
+              <button type="button" id="voice-btn" class="btn btn-ghost btn-small" title="語音輸入指令（需瀏覽器支援）">
+                <svg class="inline-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                  <rect x="9" y="3" width="6" height="11" rx="3"/>
+                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>
+                </svg>
+                語音
+              </button>
+              <button type="submit" id="send-btn" class="btn btn-primary">
+                <span>送出執行</span>
+                <svg class="m-arrow" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M3 8h10M9 4l4 4-4 4"/>
+                </svg>
+              </button>
+            </div>
           </div>
-        </div>
-        <div class="composer-meta">
-          <span id="composer-hint" aria-live="polite">按 Enter 送出，Shift+Enter 換行。未接實機時會先在左側模擬板演示。</span>
         </div>
       </form>
     </section>
