@@ -303,6 +303,8 @@ EZ Start Kit+ MicroPython API 規範（撰寫 run_micropython 時務必遵守）
   let serialRxBuffer = '';
   let rawReplMode = false;
   let rawRxBuffer = '';
+  let lastReadyTs = 0;
+  let recentBootLines = [];
   let isFlashing = false;
   let cmdSeq = 0;
   const pendingSerialAcks = new Map();
@@ -698,6 +700,7 @@ EZ Start Kit+ MicroPython API 規範（撰寫 run_micropython 時務必遵守）
     try {
       const msg = JSON.parse(line);
       if (msg.event === 'ready') {
+        lastReadyTs = Date.now();
         appendLog('info', `裝置就緒：${msg.board || 'EZ Start Kit+'}`);
         return;
       }
@@ -709,6 +712,8 @@ EZ Start Kit+ MicroPython API 規範（撰寫 run_micropython 時務必遵守）
       return;
     } catch (_) {
       // 非 JSON 行（例如自訂程式輸出或開機訊息）
+      recentBootLines.push(line);
+      if (recentBootLines.length > 12) recentBootLines.shift();
     }
 
     if (runningCustomApp && activeCodeCardUi) {
@@ -1144,29 +1149,53 @@ EZ Start Kit+ MicroPython API 規範（撰寫 run_micropython 時務必遵守）
 
       appendLog('info', '寫入 main.py 完成，正在重啟 ESP32...');
       flashFwBtn.textContent = '重啟驗證中...';
-      await writeSerialRaw('\x04'); // Ctrl+D 軟重啟執行新 main.py
+      const rebootStartTs = Date.now();
+      recentBootLines = [];
+      await writeSerialRaw('\r\x04'); // Enter + Ctrl+D 軟重啟執行新 main.py
 
       runningCustomApp = false;
       activeCodeCardUi = null;
       clearCustomAppErrorCapture();
       updateSerialStatusUI(true);
 
-      await sleepAbortable(1600, null);
-      const pingRes = await sendSerialCommand({ type: 'ping' }, 3500);
+      // 等待 ESP32 印出 ready（最多 4.5 秒，收到立刻進入 ping）
+      while (Date.now() - rebootStartTs < 4500) {
+        if (lastReadyTs >= rebootStartTs) break;
+        await sleepAbortable(100, null);
+      }
+
+      let pingRes = null;
+      let lastPingErr = null;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          pingRes = await sendSerialCommand({ type: 'ping' }, 2500);
+          if (pingRes && pingRes.ok) break;
+        } catch (err) {
+          lastPingErr = err;
+          if (attempt < 3) await sleepAbortable(600, null);
+        }
+      }
+
       if (pingRes && pingRes.ok) {
         appendLog('info', `網頁一鍵燒錄成功並已連線！${JSON.stringify(pingRes.data)}`);
         appendChatMessage('ai', '已完成網頁一鍵燒錄並自動連線到你的 ESP32！現在直接輸入「讓紅燈亮五次」就能立刻控制實機。');
       } else {
-        appendLog('info', '已寫入並重啟 ESP32，請測試下達指令或重新連接 USB。');
+        throw lastPingErr || new Error('重啟後未收到 ping 回應');
       }
     } catch (err) {
       if (err && err.name === 'NotFoundError') {
         appendLog('info', '已取消選擇 COM 埠。');
       } else {
         appendLog('err', `網頁燒錄失敗：${err.message || err}`);
-        const hint = serialStage
-          ? '提示：請確認沒有其他軟體（如 Thonny、fps-game 網頁）同時連著這片 ESP32，若按鈕無反應可拔插 USB 再試。'
-          : '提示：讀取韌體檔失敗，若你是直接雙擊 index.html 開啟，請改執行 run.bat 透過 http://127.0.0.1:8090/ 開啟。';
+        let hint = '';
+        if (!serialStage) {
+          hint = '提示：讀取韌體檔失敗，若你是直接雙擊 index.html 開啟，請改執行 run.bat 透過 http://127.0.0.1:8090/ 開啟。';
+        } else if (String(err.message || '').includes('ping')) {
+          const bootTail = recentBootLines.length ? `\nESP32 最後輸出：${recentBootLines.slice(-4).join(' | ')}` : '';
+          hint = `提示：程式其實已經寫入 main.py 了，只是重啟後沒有回應 ping。請按一下 ESP32 板子上的「EN / RESET」鍵（或拔插 USB），再點上方「連接 USB」即可使用。${bootTail}`;
+        } else {
+          hint = '提示：請確認沒有其他軟體（如 Thonny、fps-game 網頁）同時連著這片 ESP32，若按鈕無反應可拔插 USB 再試。';
+        }
         appendChatMessage('error', `網頁燒錄失敗：${err.message || err}\n${hint}`);
       }
     } finally {

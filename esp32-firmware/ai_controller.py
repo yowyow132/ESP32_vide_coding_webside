@@ -10,7 +10,6 @@
 # - 感測器回報 (DHT11 溫濕度 / 光敏電阻 / 旋鈕 / 按鈕 A, B)
 # ============================================
 
-from lib.ezkit import *
 import json
 import sys
 import time
@@ -18,6 +17,88 @@ try:
     import select
 except ImportError:
     import uselect as select
+
+_HAS_OLED = False
+_EZKIT_LOADED = False
+oled = None
+
+try:
+    from lib.ezkit import *
+    _EZKIT_LOADED = True
+    _HAS_OLED = oled is not None
+except Exception:
+    # 若板子上尚未上傳 lib/ezkit.py 或開機 I2C 暫時無回應，改用內建腳位初始化以免整支程式崩潰
+    from machine import Pin, ADC, PWM, SoftI2C
+    import dht
+    import neopixel
+
+    led_red_pwm = PWM(Pin(16), freq=1000, duty=0)
+    led_yellow_pwm = PWM(Pin(12), freq=1000, duty=0)
+    led_blue_pwm = PWM(Pin(13), freq=1000, duty=0)
+    btn_a = Pin(5, Pin.IN, Pin.PULL_UP)
+    btn_b = Pin(36, Pin.IN)
+    light_sensor = ADC(Pin(39))
+    light_sensor.atten(ADC.ATTN_11DB)
+    potentiometer = ADC(Pin(34))
+    potentiometer.atten(ADC.ATTN_11DB)
+    buzzer = PWM(Pin(14), freq=1000, duty=0)
+    dht_sensor = dht.DHT11(Pin(15))
+    NUM_PIXELS = 3
+    np = neopixel.NeoPixel(Pin(26), NUM_PIXELS)
+    relay = Pin(25, Pin.OUT)
+    relay.value(0)
+
+    def np_fill(r, g, b):
+        for i in range(NUM_PIXELS):
+            np[i] = (r, g, b)
+        np.write()
+
+    def np_clear():
+        np_fill(0, 0, 0)
+
+    def hsv_to_rgb(h, s, v):
+        h = h % 360
+        c = v * s
+        x = c * (1 - abs((h / 60) % 2 - 1))
+        m = v - c
+        if h < 60:
+            r, g, b = c, x, 0
+        elif h < 120:
+            r, g, b = x, c, 0
+        elif h < 180:
+            r, g, b = 0, c, x
+        elif h < 240:
+            r, g, b = 0, x, c
+        elif h < 300:
+            r, g, b = x, 0, c
+        else:
+            r, g, b = c, 0, x
+        return (int((r + m) * 255), int((g + m) * 255), int((b + m) * 255))
+
+    try:
+        try:
+            from lib import ssd1306 as _ssd
+        except ImportError:
+            import ssd1306 as _ssd
+        time.sleep_ms(120)
+        _i2c = SoftI2C(sda=Pin(21), scl=Pin(22), freq=100000)
+        for _ in range(2):
+            try:
+                oled = _ssd.SSD1306_I2C(128, 64, _i2c)
+                _HAS_OLED = True
+                break
+            except OSError:
+                time.sleep_ms(60)
+    except Exception:
+        oled = None
+        _HAS_OLED = False
+
+    try:
+        from lib.zhfont import draw_text
+    except Exception:
+        def draw_text(oled_obj, x, y, text):
+            if oled_obj is not None:
+                oled_obj.text(str(text), x, y, 1)
 
 spoll = select.poll()
 spoll.register(sys.stdin, select.POLLIN)
@@ -29,6 +110,8 @@ _abort_flag = False
 
 def _safe_oled_show():
     """100kHz SoftI2C 安全更新，遇偶發 ENODEV 自動重試一次。"""
+    if oled is None:
+        return
     for _ in range(2):
         try:
             oled.show()
@@ -38,16 +121,21 @@ def _safe_oled_show():
 
 
 def _oled_banner(line1="ESP32 AI", line2="READY", line3="", line4=""):
-    oled.fill(0)
-    if line1:
-        draw_text(oled, 0, 0, str(line1)[:16])
-    if line2:
-        draw_text(oled, 0, 16, str(line2)[:16])
-    if line3:
-        draw_text(oled, 0, 32, str(line3)[:16])
-    if line4:
-        draw_text(oled, 0, 48, str(line4)[:16])
-    _safe_oled_show()
+    if oled is None:
+        return
+    try:
+        oled.fill(0)
+        if line1:
+            draw_text(oled, 0, 0, str(line1)[:16])
+        if line2:
+            draw_text(oled, 0, 16, str(line2)[:16])
+        if line3:
+            draw_text(oled, 0, 32, str(line3)[:16])
+        if line4:
+            draw_text(oled, 0, 48, str(line4)[:16])
+        _safe_oled_show()
+    except Exception:
+        pass
 
 
 def _set_led_pwm(color, on, brightness=100):
@@ -267,7 +355,7 @@ def _handle_command(raw_line):
 
     try:
         if ctype == "ping":
-            data = {"board": "EZ Start Kit+", "fw": "ai_controller_1.0"}
+            data = {"board": "EZ Start Kit+", "fw": "ai_controller_1.0", "oled": _HAS_OLED, "ezkit": _EZKIT_LOADED}
 
         elif ctype == "set_led":
             color = cmd.get("color", "red")
@@ -353,18 +441,20 @@ def _handle_command(raw_line):
                 _play_notes(notes)
 
         elif ctype == "oled_text":
-            lines = list(cmd.get("lines") or [])
-            while len(lines) < 4:
-                lines.append("")
-            oled.fill(0)
-            for row, text in enumerate(lines[:4]):
-                if text:
-                    draw_text(oled, 0, row * 16, str(text)[:16])
-            _safe_oled_show()
+            if oled is not None:
+                lines = list(cmd.get("lines") or [])
+                while len(lines) < 4:
+                    lines.append("")
+                oled.fill(0)
+                for row, text in enumerate(lines[:4]):
+                    if text:
+                        draw_text(oled, 0, row * 16, str(text)[:16])
+                _safe_oled_show()
 
         elif ctype == "oled_clear":
-            oled.fill(0)
-            _safe_oled_show()
+            if oled is not None:
+                oled.fill(0)
+                _safe_oled_show()
 
         elif ctype == "set_relay":
             relay.value(1 if cmd.get("on", False) else 0)
